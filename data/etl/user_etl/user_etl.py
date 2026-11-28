@@ -15,14 +15,6 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 
 engine = None  # Initialize the database engine variable
 
-class USER:
-    def __init__(self, user_uuid = None, user_name = None, user_goals = None, user_craeted_at = None, user_updated_at = None):
-        self.user_uuid = user_uuid
-        self.name = user_name
-        self.goals = user_goals
-        self.created_at = user_craeted_at
-        self.updated_at = user_updated_at
-
 @lru_cache(maxsize = 4)
 def get_model(model):
     return SentenceTransformer(model)
@@ -40,134 +32,6 @@ def initialize_database():
             pool_pre_ping=True,
         )
 
-def extract(path):
-    try:
-        with open(path, 'r') as file:
-            data = json.load(file)
-        return data
-    except Exception as e:
-        print(f"Error occurred while extracting data from {path}: {e}")
-        return None
-
-def load_user(user):
-    initialize_database()
-    data = {
-        "user_goals": user.goals, 
-        "user_name": user.name
-    }
-    stmt = text("""
-        INSERT INTO public.users (user_goals, user_name)
-        VALUES (:user_goals, :user_name)
-        ON CONFLICT (user_uuid) DO UPDATE SET user_goals = EXCLUDED.user_goals
-        RETURNING user_uuid
-    """)
-    try:
-        with engine.begin() as conn:
-            result = conn.execute(stmt, data)
-            return result.scalar_one()  # Return the user_uuid of the newly inserted user
-    except Exception as e:
-        print(f"Error occurred while loading data into the database: {e}")
-        return None
-
-def extract_text_chunks(words, chunk_size = 500, overlap = 50):
-    try:
-        chunks = []
-        step = max(chunk_size - overlap, 1)  # Ensure step is at least 1 to avoid infinite loop
-        for i in range(0, len(words), step):
-            chunk_text = " ".join(words[i:i + chunk_size])
-            if(len(chunk_text) > 0):
-                chunks.append(chunk_text)
-        return chunks
-    except Exception as e:
-        print(f"Error extracting chunks from {words}: {e}")
-        return []
-
-def transform_to_embeddings(chunks):
-    """
-    Transforms a list of text chunks into embeddings using a pre-trained model.
-
-    Args:
-        chunks (list): A list of text chunks.
-
-    Returns:
-        numpy.ndarray: A 2D array where each row corresponds to the embedding of a chunk.
-    """
-    model_lm12 = get_model("sentence-transformers/all-MiniLM-L6-v2")
-    model_mpnet = get_model("sentence-transformers/all-mpnet-base-v2")
-    all_embeddings = []
-    try:
-        embeddings_lm12 = model_lm12.encode(chunks, batch_size = 32, show_progress_bar = True)
-        all_embeddings.append(embeddings_lm12.tolist())
-
-        embeddings_mpnet = model_mpnet.encode(chunks, batch_size = 32, show_progress_bar = True)
-        all_embeddings.append(embeddings_mpnet.tolist())
-
-        return all_embeddings
-    except Exception as e:
-        print(f"Error transforming chunks to embeddings: {e}")
-        return None
-
-def load_goal_embeddings(embedding_df):
-    initialize_database()
-    stmt = text("""
-        INSERT INTO vector_schema.user_goal_embedding (user_uuid, goal_embedding_minilm, goal_embedding_mpnet)
-        VALUES (
-            :user_uuid, 
-            CAST(:goal_embedding_minilm AS VECTOR),
-            CAST(:goal_embedding_mpnet AS VECTOR)
-        )
-        ON CONFLICT (user_uuid) DO UPDATE SET
-            goal_embedding_minilm = EXCLUDED.goal_embedding_minilm,
-            goal_embedding_mpnet = EXCLUDED.goal_embedding_mpnet
-    """)
-    try:
-        with engine.begin() as conn:
-            conn.execute(stmt, [{
-                "user_uuid": row["user_uuid"],
-                "goal_embedding_minilm": row["goal_embedding_minilm"],
-                "goal_embedding_mpnet": row["goal_embedding_mpnet"]
-            } for _, row in embedding_df.iterrows()])
-    except Exception as e:
-        print(f"Error occurred while loading data into the database: {e}")
-
-def load_relation(df, table_name):
-    if df is None or df.empty:
-        print(f"No data to load into {table_name}.")
-        return None
-    
-    initialize_database()
-    if table_name == "user_favorite_authors":
-        stmt = text("""
-            INSERT INTO public.user_favorite_authors (user_uuid, author_id)
-            VALUES (:user_uuid, :author_id)
-            ON CONFLICT (user_uuid, author_id) DO UPDATE SET author_id = EXCLUDED.author_id
-        """)
-        try:
-            with engine.begin() as conn:
-                conn.execute(stmt, [{
-                    "user_uuid": row["user_uuid"],
-                    "author_id": row["author_id"]
-                } for _, row in df.iterrows()])
-        except Exception as e:
-            print(f"Error occurred while loading data into the database: {e}")
-    elif table_name == "user_preferred_topics":
-        stmt = text("""
-            INSERT INTO public.user_preferred_topics (user_uuid, topic_id)
-            VALUES (:user_uuid, :topic_id)
-            ON CONFLICT (user_uuid, topic_id) DO UPDATE SET topic_id = EXCLUDED.topic_id
-        """)
-        try:
-            with engine.begin() as conn:
-                conn.execute(stmt, [{
-                    "user_uuid": row["user_uuid"],
-                    "topic_id": row["topic_id"]
-                } for _, row in df.iterrows()])
-        except Exception as e:
-            print(f"Error occurred while loading data into the database: {e}")
-    else:
-        print(f"Unsupported table name: {table_name}")
-        return None
-
 def parse_embedding(value):
     if isinstance(value, list):
         return value
@@ -181,41 +45,69 @@ def parse_embedding(value):
             return []
     return []
 
-raw_user_data = extract('data/etl/synthetic_source_data/synthetic_users_ids-v2.json')
-for raw_user in raw_user_data:
-    user = USER(user_goals = raw_user.get('goals', ""))
-    user_uuid = load_user(user)
-    if user_uuid is None:
-        print(f"Failed to load user: {user.name}")
-        continue
-    user.user_uuid = user_uuid  # Update the user object with the returned user_uuid
+def extract_from_database(table_name):
+    """
+    Extracts data from the database.
 
-    chunks = extract_text_chunks(user.goals.split(), chunk_size=500, overlap=50)
-    embeddings = transform_to_embeddings(chunks)
-    embedding_df = pd.DataFrame({
-        "user_uuid": [user.user_uuid] * len(embeddings[0]),
-        "goal_embedding_minilm": embeddings[0],
-        "goal_embedding_mpnet": embeddings[1]
-    })
-    load_goal_embeddings(embedding_df)
-    
-    authors = raw_user.get('favorite_authors', [])
-    topics = raw_user.get('preffered_topics', [])
+    Args:
+        table_name (str): The name of the table to extract data from.
 
-    authors_df = pd.DataFrame({
-        "user_uuid": [user.user_uuid] * len(authors),
-        "author_id": authors
-    })
-    topics_df = pd.DataFrame({
-        "user_uuid": [user.user_uuid] * len(topics),
-        "topic_id": topics
-    })
-    load_relation(authors_df, "user_favorite_authors")
-    load_relation(topics_df, "user_preferred_topics")
+    Returns:
+        pd.DataFrame: A DataFrame containing the extracted data.
+    """
+    initialize_database()
+    try:
+        with engine.connect() as conn:
+            return pd.read_sql(text(f"SELECT * FROM {table_name}"), conn)
+    except Exception as e:
+        print(f"Error extracting data from database => Exception: {e}")
+        return None
 
-    raw_user['user_uuid'] = f"{user.user_uuid}"  # Add the user_uuid to the raw user data
-    raw_user['goal_embedding_minilm'] = embeddings[0]
-    raw_user['goal_embedding_mpnet'] = embeddings[1]
+user_df = extract_from_database("public.users")
+topics_df = extract_from_database("public.topics")
+authors_df = extract_from_database("public.authors")
+user_favorite_authors_df = extract_from_database("public.user_favorite_authors")
+user_preferred_topics_df = extract_from_database("public.user_preferred_topics")
+user_goal_embedding_df = extract_from_database("vector_schema.user_goal_embedding")
 
-with open('data/etl/synthetic_source_data/synthetic_users_data.json', 'w', encoding='utf-8') as f:
-    json.dump(raw_user_data, f, ensure_ascii=False, indent=4)
+result_df = user_df.merge(user_goal_embedding_df, on = "user_uuid", how = "left") \
+    .merge(user_favorite_authors_df, on = "user_uuid", how = "left") \
+    .merge(user_preferred_topics_df, on = "user_uuid", how = "left") \
+    .merge(authors_df, on = "author_id", how = "left") \
+    .merge(topics_df, on = "topic_id", how = "left") \
+    .rename(columns = {"author": "favorite_authors", "topic": "preferred_topics"})
+
+result_df["goal_embedding_minilm"] = result_df["goal_embedding_minilm"].apply(parse_embedding)
+result_df["goal_embedding_mpnet"] = result_df["goal_embedding_mpnet"].apply(parse_embedding)
+result_df = result_df.loc[:, [
+    "user_uuid", 
+    "user_goals", 
+    "preferred_topics", 
+    "favorite_authors", 
+    "goal_embedding_minilm", 
+    "goal_embedding_mpnet"
+    ]]
+
+result_df['user_uuid'] = result_df['user_uuid'].astype(str)
+
+print(result_df.info())
+
+nested = (
+    result_df.groupby("user_uuid").agg(
+        user_uuid=("user_uuid", "first"),
+        goals=("user_goals", lambda s: list(s.dropna().drop_duplicates())),
+        favorite_authors=("favorite_authors", lambda s: list(s.dropna().drop_duplicates())),
+        preferred_topics=("preferred_topics", lambda s: list(s.dropna().drop_duplicates())),
+        goal_embedding_minilm=("goal_embedding_minilm", lambda s: list(s.dropna())),
+        goal_embedding_mpnet=("goal_embedding_mpnet", lambda s: list(s.dropna())),
+    )
+)
+
+nested = json.dumps(
+    nested.to_dict(orient = "records"),
+    ensure_ascii = False,
+    indent = 2
+)
+
+with open("data/etl/user_etl/synthetic_users_data.json", "w", encoding="utf-8") as file:
+    file.write(nested)
