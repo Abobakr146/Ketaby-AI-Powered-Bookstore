@@ -10,7 +10,6 @@ import os
 load_dotenv('data/keys.env')
 
 # Credentials
-USE_FP16 = str(os.getenv("USE_FP16")).lower() == "true"
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 engine = None  # Initialize the database engine variable
@@ -156,6 +155,7 @@ desired_columns = [
     "book_id",
     "title",
     "chapters",
+    "chapter_level",
     "topics",
     "related_subjects",
     "authors",
@@ -190,11 +190,8 @@ books["authors"] = books["book_id"].apply(lambda x: book_authors.get(x, []))
 books["topics"] = books["book_id"].apply(lambda x: book_topics.get(x, []))
 books["related_subjects"] = books["book_id"].apply(lambda x: book_related_subjects.get(x, []))
 chapters = books["book_id"].apply(lambda x: book_chapters[book_chapters["book_id"] == x]["chapter_title"].tolist())
-chapter_level = books["book_id"].apply(lambda x: book_chapters[book_chapters["book_id"] == x]["chapter_level"].tolist())
-books["chapters"] = [
-    [f"{title} (level {level})" for title, level in zip(titles, levels)]
-    for titles, levels in zip(chapters, chapter_level)
-]
+books["chapters"] = chapters
+books["chapter_level"] = books["book_id"].apply(lambda x: book_chapters[book_chapters["book_id"] == x]["chapter_level"].tolist())
 
 # result = pd.merge(books, description_embeddings, on = "book_id", how = "outer")
 result = books
@@ -219,7 +216,7 @@ for idx, row in result.iterrows():
         f"Chapters: {', '.join(row['chapters'])}\n"
         f"Topics: {', '.join(row['topics'])}\n"
         f"Related Subjects: {', '.join(row['related_subjects'])}\n"
-        f"Authors: {', '.join(row['authors'])}"
+        # f"Authors: {', '.join(row['authors'])}"
     )
 
     chunks = extract_text_chunks(to_be_embedded.split())
