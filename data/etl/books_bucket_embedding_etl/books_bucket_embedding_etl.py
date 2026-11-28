@@ -26,6 +26,15 @@ model_mpnet = None  # Initialize the model variable
 # model_bge_m3 = None  # Initialize the model variable
 
 class Book:
+    """
+    Book class to hold book information.
+    Attributes:
+        isbn_electronic (str): The electronic ISBN of the book.
+        name (str): The name of the book.
+        stored_in (str): The storage location of the book.
+        cover_url (str): The URL of the book's cover image.
+        description (str): The description of the book.
+    """
     def __init__(self, isbn_electronic = "0", name = "", stored_in = "", cover_url = "", description = ""):
         self.name = name
         self.isbn_electronic = isbn_electronic
@@ -34,6 +43,15 @@ class Book:
         self.description = description
 
 def extract_titles(pdf_path: str):
+    """
+    Extracts the titles from a PDF file.
+
+    Args:
+        pdf_path (str): The path to the PDF file.
+
+    Returns:
+        dict: A dictionary containing the extracted titles.
+    """
     try:
         with pymupdf.open(pdf_path) as doc:
             toc = doc.get_toc() # list of [level, title, page]
@@ -61,6 +79,13 @@ def extract_titles(pdf_path: str):
         }
 
 def extract_load_titles(book, book_id):
+    """
+    Extracts titles from a PDF and loads them into the database.
+
+    Args:
+        book (str): The path to the PDF file.
+        book_id (int): The ID of the book in the database.
+    """
     try:
         toc = extract_titles(book)
         if toc['items']:
@@ -83,19 +108,32 @@ def extract_load_titles(book, book_id):
         print(f"Error loading book chapter titles '{book}' into the database: {e}")
 
 def initialize_models():
+    """
+    Initializes the pre-trained models.
+    """
     global model_lm12, model_mpnet, model_bge_m3
     if model_lm12 is None:
         model_lm12 = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")  # Load the pre-trained model
     if model_mpnet is None:
         model_mpnet = SentenceTransformer("sentence-transformers/all-mpnet-base-v2")  # Load the pre-trained model
-#    if model_bge_m3 is None:
-#        model_bge_m3 = BGEM3FlagModel('BAAI/bge-m3', use_fp16=USE_FP16)  # Load the pre-trained model, use_fp16=True to use half precision for faster inference and lower memory usage
 
 @lru_cache(maxsize = 4)
 def get_model(model):
+    """
+    Returns a pre-trained sentence transformer model.
+    
+    Args:
+        model (str): The name of the pre-trained model to load.
+    
+    Returns:
+        SentenceTransformer: The loaded sentence transformer model.
+    """
     return SentenceTransformer(model)
 
 def initialize_database():
+    """
+    Initializes the database connection.
+    """
     global engine
     if engine is None:
         # Connect to a supabase database (or any other database of your choice)
@@ -109,6 +147,12 @@ def initialize_database():
             # conn.execute(text("DELETE FROM vector_schema.book_vectors"))
 
 def get_b2_bucket():
+    """
+    Gets the B2 bucket and download URL.
+    
+    Returns:
+        list: A list containing the B2 bucket and download URL.
+    """
     # Authorize and connect to B2
     bucket_and_download_url = []
     info = InMemoryAccountInfo()
@@ -152,6 +196,17 @@ def extract_chunks(file_path, chunk_size = 500, overlap = 50):
         return []
 
 def extract_description_chunks(words, chunk_size = 500, overlap = 50):
+    """
+    Extracts text from a list of words and splits it into chunks of specified size with overlap.
+
+    Args:
+        words (list): A list of words.
+        chunk_size (int): The size of each chunk.
+        overlap (int): The number of words to overlap between chunks.
+
+    Returns:
+        list: A list of text chunks.
+    """
     try:
         chunks = []
         step = max(chunk_size - overlap, 1)  # Ensure step is at least 1 to avoid infinite loop
@@ -190,6 +245,17 @@ def transform_to_embeddings(chunks):
         return None
 
 def load_list(load, table_name, column_name):
+    """
+    Loads a list of items into a specified database table and returns the corresponding DataFrame.
+
+    Args:
+        load (list): The list of items to load into the database.
+        table_name (str): The name of the database table to load the items into.
+        column_name (str): The name of the column in the database table to load the items into.
+
+    Returns:
+        pandas.DataFrame: A DataFrame containing the loaded items.
+    """
     if not load:
         return pd.DataFrame(columns=[f"{column_name}_id", column_name])
         
@@ -217,6 +283,17 @@ def load_list(load, table_name, column_name):
         return pd.DataFrame(columns=[f"{column_name}_id", column_name])
 
 def load_relations(book_id, other_df, table_name):
+    """
+    Loads relations between a book and other entities (like authors, topics, etc.) into a specified database table.
+
+    Args:
+        book_id (int): The ID of the book.
+        other_df (pandas.DataFrame): A DataFrame containing the related entities.
+        table_name (str): The name of the database table to load the relations into.
+
+    Returns:
+        None
+    """
     if book_id is None or other_df is None or other_df.empty:
         return
         
@@ -243,8 +320,13 @@ def load_relations(book_id, other_df, table_name):
 
 def load_book(book_df):
     """
-    Loads a book's information into the database if it doesn't already exist,
-    and returns its book_id.
+    Loads a book's information into the database if it doesn't already exist, and returns its book_id.
+
+    Args:
+        book_df (pandas.DataFrame): A DataFrame containing the book's information.
+
+    Returns:
+        int: The ID of the loaded book, or None if the operation failed.
     """
     if book_df is None or book_df.empty:
         return None
@@ -278,8 +360,14 @@ def load_book(book_df):
 
 def load_embeddings(embeddings_df, book_name):
     """
-    Loads embeddings into vector_schema.book_vectors, skipping chunks
-    that already exist for the given book_id based on chunk_text.
+    Loads embeddings into vector_schema.book_vectors, skipping chunks that already exist for the given book_id based on chunk_text.
+
+    Args:
+        embeddings_df (pandas.DataFrame): A DataFrame containing the embeddings.
+        book_name (str): The name of the book for logging purposes.
+
+    Returns:
+        None
     """
     if embeddings_df is None or embeddings_df.empty:
         return
@@ -339,7 +427,7 @@ def load_embeddings(embeddings_df, book_name):
 
 def load_description_embeddings(embeddings_df, book_name):
     """
-    Loads embeddings into the database.
+    Loads description embeddings into the database.
 
     Args:
         embeddings_df (pd.DataFrame): The DataFrame containing the embeddings.
@@ -407,6 +495,13 @@ def load_description_embeddings(embeddings_df, book_name):
 def process_books(storage, download_url):
     """
     Extracts books from the given storage bucket and processes them into chunks.
+
+    Args:
+        storage: The storage bucket to extract books from.
+        download_url (str): The URL to download files from.
+
+    Returns:
+        None
     """
     os.makedirs("raw_books", exist_ok=True)
     os.makedirs("raw_metadata", exist_ok=True)
