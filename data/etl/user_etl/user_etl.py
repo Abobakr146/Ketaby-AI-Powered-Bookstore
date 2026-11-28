@@ -17,6 +17,15 @@ engine = None  # Initialize the database engine variable
 
 @lru_cache(maxsize = 4)
 def get_model(model):
+    """
+    Returns a pre-trained sentence transformer model.
+    
+    Args:
+        model (str): The name of the pre-trained model to load.
+    
+    Returns:
+        SentenceTransformer: The loaded sentence transformer model.
+    """
     return SentenceTransformer(model)
 
 def initialize_database():
@@ -33,6 +42,15 @@ def initialize_database():
         )
 
 def parse_embedding(value):
+    """
+    Parses a string representation of a list into an actual list.
+
+    Args:
+        value (str): The string representation of a list.
+
+    Returns:
+        list: The parsed list.
+    """
     if isinstance(value, list):
         return value
     if pd.isna(value):
