@@ -16,6 +16,15 @@ engine = None  # Initialize the database engine variable
 
 @lru_cache(maxsize = 4)
 def get_model(model):
+    """
+    Returns a pre-trained sentence transformer model.
+
+    Args:
+        model (str): The name of the pre-trained model to load.
+
+    Returns:
+        SentenceTransformer: The loaded sentence transformer model.
+    """
     return SentenceTransformer(model)
 
 def initialize_database():
@@ -101,6 +110,15 @@ def list_from_relation(df, relation_df, other_id, other_column):
     return result
 
 def parse_embedding(value):
+    """
+    Parses a string representation of a list into an actual list.
+
+    Args:
+        value (str): The string representation of a list.
+
+    Returns:
+        list: The parsed list.
+    """
     if isinstance(value, list):
         return value
     if pd.isna(value):
@@ -139,6 +157,17 @@ def transform_to_embeddings(chunks):
         return None
 
 def extract_text_chunks(words, chunk_size = 500, overlap = 50):
+    """
+    Extracts text chunks from a list of words.
+
+    Args:
+        words (list): A list of words.
+        chunk_size (int): The size of each chunk.
+        overlap (int): The number of words to overlap between chunks.
+
+    Returns:
+        list: A list of text chunks.
+    """
     try:
         chunks = []
         step = max(chunk_size - overlap, 1)  # Ensure step is at least 1 to avoid infinite loop
