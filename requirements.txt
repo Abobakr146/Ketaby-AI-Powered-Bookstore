@@ -1,0 +1,5 @@
+sentence-transformers
+pandas
+sqlalchemy
+psycopg[binary]
+python-dotenv
