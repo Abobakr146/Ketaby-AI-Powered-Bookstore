@@ -1,3 +1,22 @@
+# Secrets: never commit the real database URL
 *.env
+.env.*
+!.env.example
+
+# Virtual environment
+.venv/
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# Notebook checkpoints
+.ipynb_checkpoints/
+
+# Editor and OS files
+.vscode/
+.DS_Store
+
+# Ignore data files
 *.csv
 *.json
