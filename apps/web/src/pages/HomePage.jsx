@@ -84,6 +84,7 @@ export default function HomePage() {
                     titleLines={heroFallback[0].coverTitle}
                     author={heroFallback[0].author}
                     bgColor={heroFallback[0].coverBg}
+                    coverUrl={heroFallback[0].coverUrl}
                     size="hero"
                   />
                 </div>
@@ -92,6 +93,7 @@ export default function HomePage() {
                     titleLines={heroFallback[1].coverTitle}
                     author={heroFallback[1].author}
                     bgColor={heroFallback[1].coverBg}
+                    coverUrl={heroFallback[1].coverUrl}
                     size="hero"
                   />
                 </div>

@@ -179,6 +179,7 @@ export default function SignInPage() {
                   titleLines={sideFallback[0].coverTitle}
                   author={sideFallback[0].author}
                   bgColor={sideFallback[0].coverBg}
+                  coverUrl={sideFallback[0].coverUrl}
                   size="hero"
                 />
               </div>
@@ -187,6 +188,7 @@ export default function SignInPage() {
                   titleLines={sideFallback[1].coverTitle}
                   author={sideFallback[1].author}
                   bgColor={sideFallback[1].coverBg}
+                  coverUrl={sideFallback[1].coverUrl}
                   size="hero"
                 />
               </div>

@@ -30,7 +30,7 @@ export default function BookCard({ book, showRating = false, subline = null }) {
             className={`w-4 h-4 ${isWished ? 'fill-[#FF7349] text-[#FF7349]' : 'text-[#18181B]'}`}
           />
         </button>
-        <BookCover titleLines={book.coverTitle} author={book.author} bgColor={book.coverBg} />
+        <BookCover titleLines={book.coverTitle} author={book.author} bgColor={book.coverBg} coverUrl={book.coverUrl} />
       </div>
       <div className="text-[10px] font-bold tracking-[0.06em] uppercase text-[#5E2CED] mb-1">
         {book.category}

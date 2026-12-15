@@ -130,6 +130,7 @@ export default function BookPage() {
               titleLines={book.coverTitle}
               author={book.author}
               bgColor={book.coverBg}
+              coverUrl={book.coverUrl}
               size="lg"
             />
             <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#5E2CED]">

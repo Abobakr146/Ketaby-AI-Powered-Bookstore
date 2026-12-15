@@ -376,6 +376,7 @@ export default function CheckoutPage() {
                           titleLines={book.coverTitle}
                           author={book.author}
                           bgColor={book.coverBg}
+                          coverUrl={book.coverUrl}
                           size="xs"
                         />
                         <div>

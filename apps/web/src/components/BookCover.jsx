@@ -1,4 +1,18 @@
-export default function BookCover({ titleLines, author, bgColor, size = 'md', className = '' }) {
+import { useState } from 'react';
+
+export default function BookCover({
+  titleLines,
+  author,
+  bgColor,
+  coverUrl = '',
+  size = 'md',
+  className = '',
+}) {
+  // If an image cover fails to load (or no URL is known), fall back to the
+  // generated text cover so demo books and offline images still look right.
+  const [failedUrl, setFailedUrl] = useState(null);
+  const showImage = Boolean(coverUrl) && failedUrl !== coverUrl;
+
   const sizes = {
     xs: 'w-9 h-12 p-1.5',
     sm: 'w-14 h-20 p-2',
@@ -30,6 +44,23 @@ export default function BookCover({ titleLines, author, bgColor, size = 'md', cl
       ? '6px 7px 0px #18181B'
       : '4px 5px 0px #18181B';
 
+  if (showImage) {
+    return (
+      <div
+        className={`relative select-none border-[1.5px] border-[#18181B] rounded-[3px] overflow-hidden shrink-0 bg-[#EDE9DF] transition-transform duration-300 ${sizes[size]} ${className}`}
+        style={{ boxShadow: shadowStyle }}
+      >
+        <img
+          src={coverUrl}
+          alt={`${(titleLines || []).join(' ')} cover`}
+          loading="lazy"
+          onError={() => setFailedUrl(coverUrl)}
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       className={`relative select-none border-[1.5px] border-[#18181B] rounded-[3px] flex flex-col justify-between transition-transform duration-300 shrink-0 ${sizes[size]} ${className}`}
@@ -40,7 +71,7 @@ export default function BookCover({ titleLines, author, bgColor, size = 'md', cl
         <div
           className={`font-bold tracking-tight text-[#18181B] leading-[1.05] ${titleSizes[size]}`}
         >
-          {titleLines.map((line, i) => (
+          {(titleLines || []).map((line, i) => (
             <div key={i}>{line}</div>
           ))}
         </div>

@@ -99,6 +99,14 @@ user `postgres.<ref>`), discovering the region by authentication probe.
 Verified live: 10 books imported from project `klqxfvepuhawgicowoso`
 (region `aws-1-eu-west-1`) and re-running creates no duplicates.
 
+Covers: Supabase's `cover_url` points at a private Backblaze bucket (401),
+so the importer probes it and, when unreachable, falls back to the
+publisher's public cover service by ISBN (Springer:
+`media.springernature.com/w306/springer-static/cover/book/<isbn>.jpg`),
+storing the original in `meta_data.source_cover_url`. The storefront
+renders the real cover image when `coverUrl` is present and falls back to
+its generated text cover for books without one (the 6 demo titles).
+
 > ⚠️ A live import needs the real Supabase database password (Supabase
 > dashboard → Project Settings → Database). Until then,
 > `import_books_from_csv` imports the cached export

@@ -81,6 +81,7 @@ export default function BagPage() {
                           titleLines={book.coverTitle}
                           author={book.author}
                           bgColor={book.coverBg}
+                          coverUrl={book.coverUrl}
                           size="sm"
                         />
                       </div>

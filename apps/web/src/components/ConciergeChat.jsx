@@ -93,6 +93,7 @@ export default function ConciergeChat({ variant = 'full' }) {
                             titleLines={book.coverTitle}
                             author={book.author}
                             bgColor={book.coverBg}
+                            coverUrl={book.coverUrl}
                             size="xs"
                           />
                           <div className="min-w-0">

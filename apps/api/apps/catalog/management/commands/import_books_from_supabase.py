@@ -17,6 +17,8 @@ Usage:
 """
 
 import os
+import urllib.parse
+import urllib.request
 
 from django.core.management.base import BaseCommand, CommandError
 
@@ -101,6 +103,11 @@ class Command(BaseCommand):
             if dry_run:
                 self.stdout.write(f"  [dry-run] {record['title']}")
                 continue
+            source_cover = record.get("cover_url")
+            record["extra_meta"]["source_cover_url"] = source_cover
+            record["cover_url"] = self._resolve_cover_url(
+                source_cover, record.get("isbn")
+            )
             book = import_book_record(record)
             if book:
                 imported += 1
@@ -157,6 +164,63 @@ class Command(BaseCommand):
                     continue
         return None
 
+    def _url_accessible(self, url, timeout=12):
+        """True if a GET (range) returns 2xx — browsers will be able to load it."""
+        cleaned = (url or "").strip()
+        if not cleaned:
+            return False
+        safe = urllib.parse.quote(cleaned, safe=":/?&=#%@+,;~()-._")
+        # HEAD first (fast); fall back to a ranged GET for servers that
+        # reject HEAD.
+        for method, headers in (
+            ("HEAD", {"User-Agent": "Mozilla/5.0"}),
+            ("GET", {"Range": "bytes=0-1023", "User-Agent": "Mozilla/5.0"}),
+        ):
+            try:
+                request = urllib.request.Request(
+                    safe, method=method, headers=headers
+                )
+                with urllib.request.urlopen(request, timeout=timeout) as response:
+                    if 200 <= response.status < 300:
+                        return True
+            except Exception:
+                continue
+        return False
+
+    def _resolve_cover_url(self, source_cover, isbn):
+        """Pick a browser-reachable cover URL.
+
+        The Supabase cover_url points at a private Backblaze bucket (401),
+        so inaccessible source URLs are skipped and the publisher's public
+        cover service is tried by ISBN (these are Springer titles). Falls
+        back to None so the storefront shows its generated text cover.
+        """
+        cache = getattr(self, "_cover_cache", None)
+        if cache is None:
+            cache = self._cover_cache = {}
+        key = (source_cover, isbn)
+        if key in cache:
+            return cache[key]
+
+        resolved = None
+        if source_cover and self._url_accessible(source_cover):
+            resolved = source_cover
+        elif isbn:
+            candidates = [isbn.strip()]
+            digits = isbn.replace("-", "").strip()
+            if digits and digits != candidates[0]:
+                candidates.append(digits)
+            for candidate in candidates:
+                springer = (
+                    "https://media.springernature.com/w306/springer-static/cover/book/"
+                    f"{urllib.parse.quote(candidate)}.jpg"
+                )
+                if self._url_accessible(springer):
+                    resolved = springer
+                    break
+        cache[key] = resolved
+        return resolved
+
     def _columns(self, cur, schema, table):
         cur.execute(
             """
@@ -205,14 +269,15 @@ class Command(BaseCommand):
         rating_col = _first(cols, ["book_average_rating", "average_rating", "rating"])
         num_col = _first(cols, ["num_ratings", "rating_count", "ratings_count", "num_ratings_count"])
         avail_col = _first(cols, ["is_available", "available", "is_published", "published"])
-        isbn_col = _first(cols, ["isbn", "isbn13", "isbn_13"])
+        isbn_col = _first(cols, ["isbn", "isbn_electronic", "isbn13", "isbn_13"])
+        cover_col = _first(cols, ["cover_url", "cover", "cover_image", "image_url"])
         price_col = _first(cols, ["price", "book_price"])
         pages_col = _first(cols, ["page_count", "pages", "num_pages", "pagecount"])
         format_col = _first(cols, ["format", "book_format"])
         lang_col = _first(cols, ["language_code", "language"])
 
         select = [f'"{id_col}"', f'"{title_col}"']
-        for col in [desc_col, rating_col, num_col, avail_col, isbn_col, price_col, pages_col, format_col, lang_col]:
+        for col in [desc_col, rating_col, num_col, avail_col, isbn_col, cover_col, price_col, pages_col, format_col, lang_col]:
             if col and col not in select:
                 select.append(f'"{col}"')
         # Inline array columns, when present, are handled below by name.
@@ -266,6 +331,7 @@ class Command(BaseCommand):
                     "num_ratings": data.get(num_col) if num_col else None,
                     "is_available": available,
                     "isbn": str(data[isbn_col]) if isbn_col and data.get(isbn_col) else "",
+                    "cover_url": data.get(cover_col) if cover_col else None,
                     "price": data.get(price_col) if price_col else None,
                     "page_count": data.get(pages_col) if pages_col else None,
                     "format": str(data[format_col]).lower() if format_col and data.get(format_col) else None,

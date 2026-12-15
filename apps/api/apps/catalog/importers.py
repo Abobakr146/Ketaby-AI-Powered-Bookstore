@@ -107,6 +107,8 @@ def import_book_record(record):
         if record.get("is_available") is False
         else BookStatus.PUBLISHED
     )
+    if record.get("cover_url"):
+        book.cover_url = str(record["cover_url"])[:4096]
 
     meta = dict(book.meta_data or {})
     if source_id is not None:
