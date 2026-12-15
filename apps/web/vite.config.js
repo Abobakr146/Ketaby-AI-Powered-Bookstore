@@ -6,7 +6,9 @@ import react from '@vitejs/plugin-react-swc';
 export default defineConfig({
   plugins: [react()],
   server: {
-    port: 5173,
+    // 5174 (not Vite's default 5173) to avoid clashing with other local
+    // Vite/React dev servers; keep in sync with CORS_ALLOWED_ORIGINS.
+    port: 5174,
     host: true,
   },
 });

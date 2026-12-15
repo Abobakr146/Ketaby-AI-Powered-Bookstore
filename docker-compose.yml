@@ -1,0 +1,32 @@
+# Local development database for Ketaby.
+#
+#   docker compose up -d db     # Postgres on 127.0.0.1:5433
+#   docker compose down         # stop (data persists in the ketaby_pgdata volume)
+#
+# The Django API (apps/api) connects to it via DATABASE_URL in apps/api/.env:
+#   DATABASE_URL=postgresql://ketaby:ketaby@127.0.0.1:5433/ketaby
+#
+# Credentials below are local-dev defaults only — override with
+# POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB / POSTGRES_PORT env vars
+# (and update DATABASE_URL to match) for anything beyond your machine.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ketaby-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ketaby}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ketaby}
+      POSTGRES_DB: ${POSTGRES_DB:-ketaby}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - ketaby_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  ketaby_pgdata:

@@ -34,24 +34,41 @@ refactored into `apps/web` (see below). Everything lives on `ecommerce` now.
 
 ## Quick start
 
+### Local database (Docker Postgres, recommended)
+
+```bash
+docker compose up -d db        # Postgres 16 on 127.0.0.1:5433 (volume: ketaby_pgdata)
+```
+
+`docker-compose.yml` defines only the database; the API and web app run on
+the host. Point Django at it via `apps/api/.env`:
+
+```
+DATABASE_URL=postgresql://ketaby:ketaby@127.0.0.1:5433/ketaby
+```
+
+(credentials are local-dev defaults — override with `POSTGRES_*` env vars
+when running Compose and update `DATABASE_URL` to match).
+
 ### Backend (apps/api)
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate   # from repo root or apps/api
 pip install -r apps/api/requirements.txt
-# Optional in dev: copy .env.example to apps/api/.env and fill in values
-# (DJANGO_SECRET_KEY / DATABASE_URL) when you need Postgres instead of SQLite.
 cd apps/api
 python manage.py migrate
 python manage.py seed_demo_books          # 6 demo books (same titles as the web fallback)
 python manage.py import_books_from_csv    # +10 books from the Supabase CSV export in data/
+# ...or import the same 10 live from Supabase (see next section)
 python manage.py runserver 127.0.0.1:8000
 ```
 
 Without `DATABASE_URL` the API uses SQLite (`apps/api/db.sqlite3`). Set
-`DATABASE_URL` in `apps/api/.env` to use Postgres/Supabase instead.
-`DJANGO_SECRET_KEY` is required outside dev (`config/settings/dev.py` —
-the default used by `manage.py` — provides an insecure dev fallback).
+`DATABASE_URL` in `apps/api/.env` to use Postgres (Docker above, or
+Supabase) instead. `DJANGO_SECRET_KEY` is required outside dev
+(`config/settings/dev.py` — the default used by `manage.py` — provides an
+insecure dev fallback). Verified setup: Docker Postgres with the 6 demo +
+10 Supabase-imported books (16 published), API on `:8000`.
 
 ### Import books from Supabase
 
@@ -93,7 +110,7 @@ Verified live: 10 books imported from project `klqxfvepuhawgicowoso`
 cd apps/web
 npm install
 cp ../../.env.example .env.local   # optional: uncomment VITE_API_URL there
-npm run dev                        # http://localhost:5173
+npm run dev                        # http://localhost:5174 (5174, not 5173 — see vite.config.js)
 npm run build                       # production bundle in dist/
 ```
 
