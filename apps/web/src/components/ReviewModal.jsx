@@ -11,14 +11,14 @@ export default function ReviewModal({ open, onClose, onSubmit }) {
       onClick={onClose}
     >
       <div
-        className="bg-[#F7F5F0] border-[1.5px] border-[#18181B] rounded-[20px] max-w-[440px] w-full p-6 space-y-4 relative"
-        style={{ boxShadow: '5px 6px 0px #18181B' }}
+        className="bg-[#F3F5F8] border-[1.5px] border-[#0F1C2E] rounded-[20px] max-w-[440px] w-full p-6 space-y-4 relative"
+        style={{ boxShadow: '5px 6px 0px #0F1C2E' }}
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 w-8 h-8 rounded-full border border-[#18181B] bg-white flex items-center justify-center cursor-pointer"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full border border-[#0F1C2E] bg-white flex items-center justify-center cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -40,11 +40,11 @@ export default function ReviewModal({ open, onClose, onSubmit }) {
             value={newReviewText}
             onChange={(e) => setNewReviewText(e.target.value)}
             placeholder="Share what stayed with you..."
-            className="w-full p-3 rounded-[12px] bg-white border border-[#18181B]/25 text-[14px] outline-none"
+            className="w-full p-3 rounded-[12px] bg-white border border-[#0F1C2E]/25 text-[14px] outline-none"
           />
           <button
             type="submit"
-            className="w-full py-2.5 rounded-full bg-[#5E2CED] text-white text-[14px] font-semibold border-[1.5px] border-[#18181B] cursor-pointer"
+            className="w-full py-2.5 rounded-full bg-[#1D4ED8] text-white text-[14px] font-semibold border-[1.5px] border-[#0F1C2E] cursor-pointer"
           >
             Post review
           </button>

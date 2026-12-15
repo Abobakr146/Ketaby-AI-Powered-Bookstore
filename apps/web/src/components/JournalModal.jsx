@@ -11,7 +11,7 @@ export default function JournalModal() {
       onClick={() => setJournalOpen(false)}
     >
       <div
-        className="bg-[#141418] text-white border-[1.5px] border-[#D6FC51] rounded-[24px] max-w-[560px] w-full p-7 sm:p-9 space-y-4 relative"
+        className="bg-[#0B1626] text-white border-[1.5px] border-[#F5C451] rounded-[24px] max-w-[560px] w-full p-7 sm:p-9 space-y-4 relative"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -21,11 +21,11 @@ export default function JournalModal() {
         >
           <X className="w-4 h-4" />
         </button>
-        <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#D6FC51]">
+        <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#F5C451]">
           {journal.issueLabel}
         </div>
         <h3 className="text-[28px] font-extrabold leading-tight">{journal.headline}</h3>
-        <p className="text-[14.5px] leading-[1.7] text-[#D4D4D8]">{journal.body}</p>
+        <p className="text-[14.5px] leading-[1.7] text-[#CBD5E1]">{journal.body}</p>
       </div>
     </div>
   );

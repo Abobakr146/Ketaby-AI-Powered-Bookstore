@@ -9,28 +9,28 @@ export const MOODS = [
     number: '01',
     title: 'A little escape',
     subtitle: 'Fiction that takes you elsewhere',
-    bg: '#C8BAFA',
+    bg: '#C9D9EE',
   },
   {
     id: 'fresh-perspective',
     number: '02',
     title: 'A fresh perspective',
     subtitle: 'Ideas that stay with you',
-    bg: '#D6FC51',
+    bg: '#F5C451',
   },
   {
     id: 'true-story',
     number: '03',
     title: 'A true story',
     subtitle: 'Lives worth getting to know',
-    bg: '#FF8B6A',
+    bg: '#E8A06C',
   },
   {
     id: 'slower-moment',
     number: '04',
     title: 'A slower moment',
     subtitle: 'Make a little room for yourself',
-    bg: '#E4C6FF',
+    bg: '#C5D9F2',
   },
 ];
 

@@ -102,7 +102,7 @@ Verified live: 10 books imported from project `klqxfvepuhawgicowoso`
 Covers: Supabase's `cover_url` points at a private Backblaze bucket (401),
 so the importer probes it and, when unreachable, falls back to the
 publisher's public cover service by ISBN (Springer:
-`media.springernature.com/w306/springer-static/cover/book/<isbn>.jpg`),
+`media.springernature.com/w1200/springer-static/cover/book/<isbn>.jpg (1200×1811px)`),
 storing the original in `meta_data.source_cover_url`. The storefront
 renders the real cover image when `coverUrl` is present and falls back to
 its generated text cover for books without one.

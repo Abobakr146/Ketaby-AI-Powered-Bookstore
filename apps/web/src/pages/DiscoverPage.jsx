@@ -101,7 +101,7 @@ export default function DiscoverPage() {
   return (
     <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-10 md:py-14 space-y-8">
       <div>
-        <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#5E2CED] mb-2">
+        <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#1D4ED8] mb-2">
           A SHELF FOR EVERY KIND OF CURIOSITY
         </div>
         <h1 className="text-[36px] sm:text-[44px] font-extrabold tracking-[-0.03em] leading-[1.08]">
@@ -122,10 +122,10 @@ export default function DiscoverPage() {
           services/api.js / resolvers. */}
       <form
         onSubmit={(e) => e.preventDefault()}
-        className="flex items-center bg-white border-[1.5px] border-[#18181B] rounded-full p-1.5 pl-6"
-        style={{ boxShadow: '3px 4px 0px #18181B' }}
+        className="flex items-center bg-white border-[1.5px] border-[#0F1C2E] rounded-full p-1.5 pl-6"
+        style={{ boxShadow: '3px 4px 0px #0F1C2E' }}
       >
-        <Search className="w-4 h-4 text-[#71717A] mr-3 shrink-0" />
+        <Search className="w-4 h-4 text-[#64748B] mr-3 shrink-0" />
         <input
           type="text"
           value={searchQuery}
@@ -138,39 +138,39 @@ export default function DiscoverPage() {
         />
         <button
           type="submit"
-          className="px-6 py-2.5 rounded-full bg-[#5E2CED] text-white text-[13.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          className="px-6 py-2.5 rounded-full bg-[#1D4ED8] text-white text-[13.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
         >
           <span>Search</span>
           <ArrowUpRight className="w-4 h-4" />
         </button>
       </form>
 
-      <div className="bg-[#D6FC51] rounded-[16px] px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border border-[#18181B]/10">
+      <div className="bg-[#F5C451] rounded-[16px] px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border border-[#0F1C2E]/10">
         <div className="font-extrabold text-[14px]">✦ A little more thoughtful.</div>
-        <div className="text-[13px] text-[#18181B]/80">
+        <div className="text-[13px] text-[#0F1C2E]/80">
           Stories and ideas for slowing down, looking closer, and finding a fresh perspective.
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <aside className="lg:col-span-3 space-y-6 bg-white/60 rounded-[18px] p-5 border border-[#E5E1D8]">
+        <aside className="lg:col-span-3 space-y-6 bg-white/60 rounded-[18px] p-5 border border-[#DCE3EC]">
           <div className="flex items-center justify-between">
             <h2 className="text-[15px] font-extrabold">Refine your shelf</h2>
             <button
               type="button"
               onClick={clearAll}
-              className="text-[12px] text-[#5E2CED] font-semibold hover:underline cursor-pointer"
+              className="text-[12px] text-[#1D4ED8] font-semibold hover:underline cursor-pointer"
             >
               Clear all
             </button>
           </div>
           {moodTitle && (
-            <div className="text-[12.5px] bg-[#EBE3FC] rounded-[10px] px-3 py-2">
+            <div className="text-[12.5px] bg-[#E3ECF9] rounded-[10px] px-3 py-2">
               Mood: <span className="font-bold">{moodTitle}</span>{' '}
               <button
                 type="button"
                 onClick={() => setDiscoverMoodId('')}
-                className="text-[#5E2CED] font-semibold hover:underline cursor-pointer"
+                className="text-[#1D4ED8] font-semibold hover:underline cursor-pointer"
               >
                 clear
               </button>
@@ -178,7 +178,7 @@ export default function DiscoverPage() {
           )}
 
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#5E2CED] mb-2">
+            <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#1D4ED8] mb-2">
               GENRE
             </div>
             <div className="space-y-2 text-[13px]">
@@ -188,7 +188,7 @@ export default function DiscoverPage() {
                     type="checkbox"
                     checked={selectedGenres.includes(g)}
                     onChange={() => toggleFilter(setSelectedGenres, g)}
-                    className="accent-[#5E2CED]"
+                    className="accent-[#1D4ED8]"
                   />
                   <span>{g}</span>
                 </label>
@@ -197,7 +197,7 @@ export default function DiscoverPage() {
           </div>
 
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#5E2CED] mb-2">
+            <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#1D4ED8] mb-2">
               LANGUAGE
             </div>
             <div className="space-y-2 text-[13px]">
@@ -207,7 +207,7 @@ export default function DiscoverPage() {
                     type="checkbox"
                     checked={selectedLanguages.includes(lang)}
                     onChange={() => toggleFilter(setSelectedLanguages, lang)}
-                    className="accent-[#5E2CED]"
+                    className="accent-[#1D4ED8]"
                   />
                   <span>{lang}</span>
                 </label>
@@ -216,7 +216,7 @@ export default function DiscoverPage() {
           </div>
 
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#5E2CED] mb-2">
+            <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#1D4ED8] mb-2">
               FORMAT
             </div>
             <div className="space-y-2 text-[13px]">
@@ -226,7 +226,7 @@ export default function DiscoverPage() {
                     type="checkbox"
                     checked={selectedFormats.includes(fmt)}
                     onChange={() => toggleFilter(setSelectedFormats, fmt)}
-                    className="accent-[#5E2CED]"
+                    className="accent-[#1D4ED8]"
                   />
                   <span>{fmt}</span>
                 </label>
@@ -235,7 +235,7 @@ export default function DiscoverPage() {
           </div>
 
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#5E2CED] mb-2">
+            <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#1D4ED8] mb-2">
               READER RATING
             </div>
             <div className="space-y-2 text-[13px]">
@@ -249,7 +249,7 @@ export default function DiscoverPage() {
                     name="rating"
                     checked={minRating === r.val}
                     onChange={() => setMinRating(r.val)}
-                    className="accent-[#5E2CED]"
+                    className="accent-[#1D4ED8]"
                   />
                   <span>{r.label}</span>
                 </label>
@@ -268,7 +268,7 @@ export default function DiscoverPage() {
                   }”`}
             </div>
             <div className="inline-flex items-center gap-2 text-[13px]">
-              <span className="text-[#71717A]">Sort:</span>
+              <span className="text-[#64748B]">Sort:</span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
@@ -283,7 +283,7 @@ export default function DiscoverPage() {
           </div>
 
           {filteredBooks.length === 0 && !booksLoading ? (
-            <div className="bg-white rounded-[18px] border border-[#E5E1D8] p-10 text-center text-[14px] text-[#52525B]">
+            <div className="bg-white rounded-[18px] border border-[#DCE3EC] p-10 text-center text-[14px] text-[#475569]">
               {booksSource === 'offline'
                 ? 'The catalogue is unavailable — start the Ketaby API (apps/api) and reload.'
                 : 'No books match those filters yet.'}{' '}
@@ -291,7 +291,7 @@ export default function DiscoverPage() {
                 <button
                   type="button"
                   onClick={clearAll}
-                  className="text-[#5E2CED] font-semibold hover:underline cursor-pointer"
+                  className="text-[#1D4ED8] font-semibold hover:underline cursor-pointer"
                 >
                   Clear all filters
                 </button>
@@ -305,12 +305,12 @@ export default function DiscoverPage() {
             </div>
           )}
 
-          <div className="bg-[#5E2CED] text-white rounded-[20px] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-[#1D4ED8] text-white rounded-[20px] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="font-extrabold text-[18px]">Not quite your kind of book?</div>
             <button
               type="button"
               onClick={() => navigateTo('concierge')}
-              className="inline-flex items-center gap-1.5 text-[13.5px] font-bold text-[#D6FC51] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[13.5px] font-bold text-[#F5C451] hover:underline cursor-pointer"
             >
               <span>Tell your AI concierge what you&apos;re in the mood for.</span>
               <ArrowUpRight className="w-4 h-4" />

@@ -19,7 +19,7 @@ export default function App() {
 
   return (
     <div
-      className="min-h-screen bg-[#F7F5F0] text-[#18181B] antialiased selection:bg-[#D6FC51] selection:text-[#18181B] flex flex-col"
+      className="min-h-screen bg-[#F3F5F8] text-[#0F1C2E] antialiased selection:bg-[#F5C451] selection:text-[#0F1C2E] flex flex-col"
       style={{
         fontFamily:
           "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",

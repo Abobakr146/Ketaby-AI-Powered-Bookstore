@@ -57,13 +57,13 @@ export default function BookPage() {
     return (
       <section className="max-w-[560px] mx-auto px-5 py-16 text-center space-y-4">
         <h1 className="text-[26px] font-extrabold">Book not found</h1>
-        <p className="text-[14.5px] text-[#52525B]">
+        <p className="text-[14.5px] text-[#475569]">
           That title isn&apos;t available in the catalogue right now.
         </p>
         <button
           type="button"
           onClick={() => navigateTo('discover')}
-          className="px-6 py-3 rounded-full bg-[#5E2CED] text-white text-[14px] font-semibold border-[1.5px] border-[#18181B] cursor-pointer"
+          className="px-6 py-3 rounded-full bg-[#1D4ED8] text-white text-[14px] font-semibold border-[1.5px] border-[#0F1C2E] cursor-pointer"
         >
           Browse the shelves
         </button>
@@ -121,18 +121,18 @@ export default function BookPage() {
 
   return (
     <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-8 md:py-12 space-y-12">
-      <div className="flex items-center gap-2 text-[12.5px] text-[#71717A]">
+      <div className="flex items-center gap-2 text-[12.5px] text-[#64748B]">
         <button
           type="button"
           onClick={() => navigateTo('discover')}
-          className="hover:text-[#5E2CED] cursor-pointer"
+          className="hover:text-[#1D4ED8] cursor-pointer"
         >
           Discover
         </button>
         <span>/</span>
         <span>{book.genre}</span>
         <span>/</span>
-        <span className="text-[#18181B] font-medium">{book.title}</span>
+        <span className="text-[#0F1C2E] font-medium">{book.title}</span>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
@@ -148,43 +148,43 @@ export default function BookPage() {
               coverUrl={book.coverUrl}
               size="lg"
             />
-            <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#5E2CED]">
+            <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#1D4ED8]">
               {book.category}
             </div>
           </div>
         </div>
 
         <div className="lg:col-span-7 space-y-5">
-          <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#5E2CED]">
+          <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#1D4ED8]">
             {(book.genre || '').toUpperCase()} · THE KETABY EDIT
           </div>
           <h1 className="text-[38px] sm:text-[46px] font-extrabold tracking-[-0.03em] leading-[1.06]">
             {book.title}
           </h1>
-          <div className="text-[15px] text-[#52525B]">
-            by <span className="font-semibold text-[#18181B]">{book.author}</span>
+          <div className="text-[15px] text-[#475569]">
+            by <span className="font-semibold text-[#0F1C2E]">{book.author}</span>
           </div>
           <div className="flex items-center gap-2 text-[13.5px]">
             <Stars rating={book.rating} sizeClass="w-4 h-4" />
             <span className="font-bold">{book.rating ?? '—'}</span>
-            <span className="text-[#71717A]">· {book.reviewCount} reader reviews</span>
+            <span className="text-[#64748B]">· {book.reviewCount} reader reviews</span>
           </div>
 
-          <p className="text-[15.5px] leading-[1.65] text-[#3F3F46] max-w-[540px]">
+          <p className="text-[15.5px] leading-[1.65] text-[#334155] max-w-[540px]">
             {book.description}
           </p>
 
-          <div className="grid grid-cols-3 gap-4 py-4 border-y border-[#E5E1D8] max-w-[460px]">
+          <div className="grid grid-cols-3 gap-4 py-4 border-y border-[#DCE3EC] max-w-[460px]">
             <div>
-              <div className="text-[10px] font-bold uppercase text-[#71717A]">LANGUAGE</div>
+              <div className="text-[10px] font-bold uppercase text-[#64748B]">LANGUAGE</div>
               <div className="text-[14px] font-semibold mt-0.5">{book.language}</div>
             </div>
             <div>
-              <div className="text-[10px] font-bold uppercase text-[#71717A]">FORMAT</div>
+              <div className="text-[10px] font-bold uppercase text-[#64748B]">FORMAT</div>
               <div className="text-[14px] font-semibold mt-0.5">{book.format}</div>
             </div>
             <div>
-              <div className="text-[10px] font-bold uppercase text-[#71717A]">LENGTH</div>
+              <div className="text-[10px] font-bold uppercase text-[#64748B]">LENGTH</div>
               <div className="text-[14px] font-semibold mt-0.5">
                 {book.pages ? `${book.pages} pages` : '—'}
               </div>
@@ -202,8 +202,8 @@ export default function BookPage() {
             <button
               type="button"
               onClick={() => addToBag(book.id, detailQty)}
-              className="flex-1 sm:flex-initial px-8 py-3.5 rounded-full bg-[#5E2CED] text-white text-[14px] font-semibold border-[1.5px] border-[#18181B] inline-flex items-center justify-center gap-2 hover:-translate-y-0.5 transition-transform cursor-pointer"
-              style={{ boxShadow: '3px 4px 0px #18181B' }}
+              className="flex-1 sm:flex-initial px-8 py-3.5 rounded-full bg-[#1D4ED8] text-white text-[14px] font-semibold border-[1.5px] border-[#0F1C2E] inline-flex items-center justify-center gap-2 hover:-translate-y-0.5 transition-transform cursor-pointer"
+              style={{ boxShadow: '3px 4px 0px #0F1C2E' }}
             >
               <span>Add to bag</span>
               <ArrowUpRight className="w-4 h-4" />
@@ -218,8 +218,8 @@ export default function BookPage() {
                 aria-pressed={isWished}
                 className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border-[1.5px] cursor-pointer transition-colors ${
                   isWished
-                    ? 'bg-[#FF7349] text-white border-[#18181B]'
-                    : 'bg-white text-[#18181B] border-[#E5E1D8] hover:border-[#5E2CED] hover:text-[#5E2CED]'
+                    ? 'bg-[#D97706] text-white border-[#0F1C2E]'
+                    : 'bg-white text-[#0F1C2E] border-[#DCE3EC] hover:border-[#1D4ED8] hover:text-[#1D4ED8]'
                 }`}
               >
                 <Heart className={`w-4 h-4 ${isWished ? 'fill-white text-white' : ''}`} />
@@ -230,7 +230,7 @@ export default function BookPage() {
                 <button
                   type="button"
                   onClick={() => navigateTo('signin')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold text-[#5E2CED] bg-[#EBE3FC] border-[1.5px] border-[#5E2CED]/25 hover:border-[#5E2CED] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold text-[#1D4ED8] bg-[#E3ECF9] border-[1.5px] border-[#1D4ED8]/25 hover:border-[#1D4ED8] transition-colors cursor-pointer"
                 >
                   <span>Sign in to track your reading</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
@@ -240,7 +240,7 @@ export default function BookPage() {
 
             {user && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#71717A] mr-1">
+                <span className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#64748B] mr-1">
                   My shelf
                 </span>
                 {STATUS_OPTIONS.map((option) => (
@@ -250,36 +250,36 @@ export default function BookPage() {
                     onClick={() => handleStatusClick(option.id)}
                     className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border-[1.5px] cursor-pointer transition-colors ${
                       myStatus === option.id
-                        ? 'bg-[#5E2CED] text-white border-[#18181B]'
-                        : 'bg-white text-[#18181B] border-[#E5E1D8] hover:border-[#5E2CED]'
+                        ? 'bg-[#1D4ED8] text-white border-[#0F1C2E]'
+                        : 'bg-white text-[#0F1C2E] border-[#DCE3EC] hover:border-[#1D4ED8]'
                     }`}
                   >
                     {option.label}
                   </button>
                 ))}
                 {myEntry?.rating && (
-                  <span className="text-[12px] text-[#71717A]">your rating {myEntry.rating}/5</span>
+                  <span className="text-[12px] text-[#64748B]">your rating {myEntry.rating}/5</span>
                 )}
               </div>
             )}
           </div>
 
-          <div className="text-[12px] text-[#71717A] space-y-0.5 pt-1">
+          <div className="text-[12px] text-[#64748B] space-y-0.5 pt-1">
             <div>In stock · Ships in 1–2 business days</div>
             <div>Free delivery on orders over $40.</div>
             {booksSource === 'api' && isUuid(book.id) && (
-              <div className="text-[#5E2CED]">Live from the Ketaby catalogue API.</div>
+              <div className="text-[#1D4ED8]">Live from the Ketaby catalogue API.</div>
             )}
           </div>
         </div>
       </div>
 
-      <div className="bg-[#D6FC51] rounded-[20px] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-[#18181B]/10">
+      <div className="bg-[#F5C451] rounded-[20px] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-[#0F1C2E]/10">
         <div className="font-extrabold text-[18px] leading-snug">
           ✦ A little intelligence.
           <br />A very good match.
         </div>
-        <p className="text-[14px] text-[#18181B]/85 max-w-[520px]">
+        <p className="text-[14px] text-[#0F1C2E]/85 max-w-[520px]">
           For readers who love reflective stories, fresh perspectives, and a
           slower pace. Your next small shift in the way you see the world.
         </p>
@@ -288,16 +288,16 @@ export default function BookPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-7 space-y-3">
           <h2 className="text-[22px] font-extrabold">A closer look.</h2>
-          <p className="text-[15px] leading-[1.65] text-[#3F3F46]">{book.closerLook}</p>
-          <div className="text-[12px] text-[#71717A] pt-2">
+          <p className="text-[15px] leading-[1.65] text-[#334155]">{book.closerLook}</p>
+          <div className="text-[12px] text-[#64748B] pt-2">
             {book.publisher && <div>{book.publisher}</div>}
             {book.isbn && <div>{book.isbn}</div>}
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-white rounded-[20px] border border-[#E5E1D8] p-6 space-y-3">
+        <div className="lg:col-span-5 bg-white rounded-[20px] border border-[#DCE3EC] p-6 space-y-3">
           <h3 className="text-[16px] font-extrabold">About {book.author}</h3>
-          <p className="text-[14px] leading-[1.6] text-[#52525B]">
+          <p className="text-[14px] leading-[1.6] text-[#475569]">
             {book.authorBio || `More from ${book.author} — explore the catalogue to find other titles by this author.`}
           </p>
           <button
@@ -306,7 +306,7 @@ export default function BookPage() {
               setPendingSearch(book.author);
               navigateTo('discover');
             }}
-            className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#5E2CED] hover:underline cursor-pointer"
+            className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
           >
             <span>Explore all books by {book.author.split(' ')[0]}</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -320,15 +320,15 @@ export default function BookPage() {
           <button
             type="button"
             onClick={() => setReviewModalOpen(true)}
-            className="px-5 py-2.5 rounded-full bg-[#5E2CED] text-white text-[13px] font-semibold border-[1.5px] border-[#18181B] inline-flex items-center gap-1.5 cursor-pointer"
-            style={{ boxShadow: '2px 3px 0px #18181B' }}
+            className="px-5 py-2.5 rounded-full bg-[#1D4ED8] text-white text-[13px] font-semibold border-[1.5px] border-[#0F1C2E] inline-flex items-center gap-1.5 cursor-pointer"
+            style={{ boxShadow: '2px 3px 0px #0F1C2E' }}
           >
             <span>Write a review</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </button>
         </div>
         {reviews.length === 0 ? (
-          <p className="text-[14px] text-[#71717A]">
+          <p className="text-[14px] text-[#64748B]">
             No reader notes yet — be the first to share what stayed with you.
           </p>
         ) : (
@@ -336,13 +336,13 @@ export default function BookPage() {
             {reviews.map((rev) => (
               <div
                 key={rev.id}
-                className="bg-white rounded-[18px] border border-[#E5E1D8] p-6 flex flex-col justify-between gap-4"
+                className="bg-white rounded-[18px] border border-[#DCE3EC] p-6 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3">
                   <Stars rating={rev.rating} />
-                  <p className="text-[13.5px] leading-[1.6] text-[#3F3F46]">{rev.quote}</p>
+                  <p className="text-[13.5px] leading-[1.6] text-[#334155]">{rev.quote}</p>
                 </div>
-                <div className="text-[12px] text-[#71717A]">
+                <div className="text-[12px] text-[#64748B]">
                   {rev.author} · {rev.badge}
                 </div>
               </div>
@@ -354,7 +354,7 @@ export default function BookPage() {
       <div className="space-y-5">
         <div>
           <h2 className="text-[24px] font-extrabold">Stay on this shelf.</h2>
-          <p className="text-[14px] text-[#52525B]">
+          <p className="text-[14px] text-[#475569]">
             More by {book.author}, plus reflective reads from the same shelf.
           </p>
         </div>

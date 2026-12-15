@@ -211,8 +211,10 @@ class Command(BaseCommand):
             if digits and digits != candidates[0]:
                 candidates.append(digits)
             for candidate in candidates:
+                # w1200 = 1200x1811px cover (crisp on retina; w306 was the
+                # previous low-res default).
                 springer = (
-                    "https://media.springernature.com/w306/springer-static/cover/book/"
+                    "https://media.springernature.com/w1200/springer-static/cover/book/"
                     f"{urllib.parse.quote(candidate)}.jpg"
                 )
                 if self._url_accessible(springer):

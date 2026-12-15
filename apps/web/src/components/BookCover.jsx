@@ -39,15 +39,15 @@ export default function BookCover({
 
   const shadowStyle =
     size === 'xs' || size === 'sm'
-      ? '2px 2px 0px #18181B'
+      ? '2px 2px 0px #0F1C2E'
       : size === 'lg' || size === 'hero'
-      ? '6px 7px 0px #18181B'
-      : '4px 5px 0px #18181B';
+      ? '6px 7px 0px #0F1C2E'
+      : '4px 5px 0px #0F1C2E';
 
   if (showImage) {
     return (
       <div
-        className={`relative select-none border-[1.5px] border-[#18181B] rounded-[3px] overflow-hidden shrink-0 bg-[#EDE9DF] transition-transform duration-300 ${sizes[size]} ${className}`}
+        className={`relative select-none border-[1.5px] border-[#0F1C2E] rounded-[3px] overflow-hidden shrink-0 bg-[#E6ECF3] transition-transform duration-300 ${sizes[size]} ${className}`}
         style={{ boxShadow: shadowStyle }}
       >
         <img
@@ -63,13 +63,13 @@ export default function BookCover({
 
   return (
     <div
-      className={`relative select-none border-[1.5px] border-[#18181B] rounded-[3px] flex flex-col justify-between transition-transform duration-300 shrink-0 ${sizes[size]} ${className}`}
+      className={`relative select-none border-[1.5px] border-[#0F1C2E] rounded-[3px] flex flex-col justify-between transition-transform duration-300 shrink-0 ${sizes[size]} ${className}`}
       style={{ backgroundColor: bgColor, boxShadow: shadowStyle }}
     >
-      <div className="absolute left-2 top-0 bottom-0 w-[1px] bg-[#18181B]/15 pointer-events-none" />
+      <div className="absolute left-2 top-0 bottom-0 w-[1px] bg-[#0F1C2E]/15 pointer-events-none" />
       <div className={size === 'xs' || size === 'sm' ? 'pl-1' : 'pl-2'}>
         <div
-          className={`font-bold tracking-tight text-[#18181B] leading-[1.05] ${titleSizes[size]}`}
+          className={`font-bold tracking-tight text-[#0F1C2E] leading-[1.05] ${titleSizes[size]}`}
         >
           {(titleLines || []).map((line, i) => (
             <div key={i}>{line}</div>
@@ -79,9 +79,9 @@ export default function BookCover({
 
       {size !== 'xs' && (
         <div className={size === 'sm' ? 'pl-1 space-y-1' : 'pl-2 space-y-2.5'}>
-          <div className="h-[1.5px] w-full bg-[#18181B]/75" />
+          <div className="h-[1.5px] w-full bg-[#0F1C2E]/75" />
           <div
-            className={`uppercase font-semibold tracking-[0.06em] text-[#18181B] truncate ${authorSizes[size]}`}
+            className={`uppercase font-semibold tracking-[0.06em] text-[#0F1C2E] truncate ${authorSizes[size]}`}
           >
             {author}
           </div>
