@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Menu, ShoppingBag, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
+import Logo from './Logo.jsx';
 
 export default function Header() {
   const { page, navigateTo, scrollToHomeSection, user, totals } = useStore();
@@ -18,10 +19,16 @@ export default function Header() {
             closeMobile();
             navigateTo('home');
           }}
-          className="text-[28px] tracking-tight text-[#1E332A] font-normal leading-none cursor-pointer"
-          style={{ fontFamily: "'Georgia', 'Times New Roman', serif" }}
+          className="flex items-center gap-2.5 cursor-pointer"
+          aria-label="Ketaby home"
         >
-          Ketaby
+          <Logo className="w-9 h-9 shrink-0 drop-shadow-[2px_2px_0px_#18181B]" />
+          <span
+            className="text-[28px] tracking-tight text-[#1E332A] font-normal leading-none"
+            style={{ fontFamily: "'Georgia', 'Times New Roman', serif" }}
+          >
+            Ketaby
+          </span>
         </button>
 
         <nav className="hidden md:flex items-center gap-9 text-[14px] font-medium text-[#2A332F]">

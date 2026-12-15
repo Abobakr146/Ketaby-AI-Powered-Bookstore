@@ -18,12 +18,32 @@ deterministic slug (``<source_prefix>-<source_id>``) and updated in place.
 """
 
 import ast
+import hashlib
+from decimal import Decimal
 
 from django.utils.text import slugify
 
 from apps.catalog.enums import BookStatus
 from apps.catalog.models import Author, Book, Category, Publisher
 from apps.core.models import Language
+
+# Source catalogues (Supabase) have no price column. Books without an
+# explicit price get a stable, plausible list price derived from their slug
+# so the storefront and checkout always have a price to work with. Re-imports
+# preserve any price already stored on the book.
+FALLBACK_PRICE_TIERS = (
+    Decimal("29.99"),
+    Decimal("34.99"),
+    Decimal("39.99"),
+    Decimal("44.99"),
+    Decimal("49.99"),
+    Decimal("54.99"),
+)
+
+
+def default_price_for(identifier):
+    digest = hashlib.sha256(str(identifier or "book").encode("utf-8")).digest()
+    return FALLBACK_PRICE_TIERS[digest[0] % len(FALLBACK_PRICE_TIERS)]
 
 
 def parse_list_value(value):
@@ -98,6 +118,8 @@ def import_book_record(record):
     )
     if record.get("price") is not None:
         book.price = record["price"]
+    elif book.price is None:
+        book.price = default_price_for(slug or title)
     if record.get("page_count"):
         book.page_count = record["page_count"]
     if record.get("format"):

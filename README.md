@@ -107,6 +107,11 @@ storing the original in `meta_data.source_cover_url`. The storefront
 renders the real cover image when `coverUrl` is present and falls back to
 its generated text cover for books without one.
 
+Pricing: Supabase has no price column, so books without an explicit price
+are assigned a stable fallback list price ($29.99–$54.99) at import time;
+existing prices are preserved on re-import and can be edited in Django
+admin / the DB.
+
 > ⚠️ A live import needs the real Supabase database password (Supabase
 > dashboard → Project Settings → Database). Until then,
 > `import_books_from_csv` imports the cached export
