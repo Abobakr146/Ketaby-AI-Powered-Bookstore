@@ -34,6 +34,7 @@ class OrderType(DjangoObjectType):
             "first_name",
             "last_name",
             "subtotal",
+            "discount_total",
             "tax_total",
             "total_price",
             "status",
@@ -86,13 +87,15 @@ class CreateOrder(graphene.Mutation):
         country = graphene.String(default_value="United States")
         phone = graphene.String(default_value="")
         payment_method = graphene.String(default_value="card")
+        promo_code = graphene.String(default_value="")
         items = graphene.List(OrderItemInput, required=True)
 
     @staticmethod
     @transaction.atomic
     def mutate(
         root, info, email, first_name, last_name, street, city, postal_code,
-        state="", country="United States", phone="", payment_method="card", items=None,
+        state="", country="United States", phone="", payment_method="card",
+        promo_code="", items=None,
     ):
         if not items:
             raise GraphQLError("Your bag is empty.")
@@ -109,6 +112,12 @@ class CreateOrder(graphene.Mutation):
             prepared.append((book, quantity, unit_price))
             books[book.id] = book
 
+        # Server-side promo rule (mirrors the storefront): FOLIO10 = 10% off subtotal.
+        discount_total = (
+            (subtotal * Decimal("0.10")).quantize(Decimal("0.01"))
+            if (promo_code or "").strip().upper() == "FOLIO10"
+            else Decimal("0")
+        )
         tax_total = (subtotal * TAX_RATE).quantize(Decimal("0.01"))
         user = getattr(info.context, "user", None)
         order = Order.objects.create(
@@ -124,8 +133,9 @@ class CreateOrder(graphene.Mutation):
             phone=phone or "",
             payment_method=payment_method or "card",
             subtotal=subtotal,
+            discount_total=discount_total,
             tax_total=tax_total,
-            total_price=subtotal + tax_total,
+            total_price=subtotal - discount_total + tax_total,
         )
         OrderItem.objects.bulk_create(
             [

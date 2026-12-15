@@ -5,7 +5,8 @@ from apps.core.models import TimestampedModel, UUIDModel
 
 
 class User(UUIDModel, TimestampedModel, AbstractUser):
-    preferences = models.CharField(max_length=255, blank=True, default="")
+    # JSON object as text: {"language": ..., "format": ..., "pace": ..., "goalTarget": int}
+    preferences = models.TextField(blank=True, default="")
     age = models.SmallIntegerField(null=True, blank=True)
 
     def __str__(self):

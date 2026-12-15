@@ -9,11 +9,11 @@ const INPUT_CLASS =
   'w-full px-4 py-2.5 rounded-[10px] bg-white border border-[#18181B]/25 text-[14px] outline-none focus:border-[#5E2CED]';
 
 export default function CheckoutPage() {
-  const { bag, booksById, navigateTo, clearBag, totals, user } = useStore();
+  const { bag, booksById, navigateTo, clearBag, totals, user, promoApplied } = useStore();
 
-  const [checkoutEmail, setCheckoutEmail] = useState(user?.email || 'alex.morgan@example.com');
-  const [firstName, setFirstName] = useState(user?.firstName || 'Alex');
-  const [lastName, setLastName] = useState(user?.lastName || 'Morgan');
+  const [checkoutEmail, setCheckoutEmail] = useState(user?.email || '');
+  const [firstName, setFirstName] = useState(user?.firstName || '');
+  const [lastName, setLastName] = useState(user?.lastName || '');
   const [street, setStreet] = useState('');
   const [apt, setApt] = useState('');
   const [city, setCity] = useState('');
@@ -54,6 +54,7 @@ export default function CheckoutPage() {
           country,
           phone,
           paymentMethod,
+          promoCode: promoApplied ? 'FOLIO10' : '',
           items: visibleItems.map((item) => ({
             bookId: item.id,
             quantity: item.qty,
@@ -149,6 +150,7 @@ export default function CheckoutPage() {
                   required
                   value={checkoutEmail}
                   onChange={(e) => setCheckoutEmail(e.target.value)}
+                  placeholder="you@example.com"
                   className={INPUT_CLASS}
                 />
                 <p className="text-[11.5px] text-[#71717A] mt-1">
@@ -167,6 +169,7 @@ export default function CheckoutPage() {
                     required
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
+                    placeholder="First name"
                     className={INPUT_CLASS}
                   />
                 </div>
@@ -177,6 +180,7 @@ export default function CheckoutPage() {
                     required
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
+                    placeholder="Last name"
                     className={INPUT_CLASS}
                   />
                 </div>

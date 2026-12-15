@@ -8,6 +8,14 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.accounts.models import User
 
 
+def _parsed_preferences(user):
+    try:
+        parsed = json.loads(user.preferences or "{}")
+        return parsed if isinstance(parsed, dict) else {}
+    except (json.JSONDecodeError, TypeError):
+        return {}
+
+
 def _user_payload(user):
     return {
         "id": str(user.pk),
@@ -16,6 +24,7 @@ def _user_payload(user):
         "firstName": user.first_name,
         "lastName": user.last_name,
         "dateJoined": user.date_joined.isoformat() if user.date_joined else None,
+        "preferences": _parsed_preferences(user),
     }
 
 

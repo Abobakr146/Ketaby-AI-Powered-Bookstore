@@ -1,5 +1,7 @@
+import { useMemo } from 'react';
 import { ArrowUpRight, Sparkles } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
+import { readingDNA } from '../lib/books.js';
 import ConciergeChat from '../components/ConciergeChat.jsx';
 
 const PROMPTS = [
@@ -10,7 +12,16 @@ const PROMPTS = [
 ];
 
 export default function ConciergePage() {
-  const { navigateTo, sendConciergeMessage, setMessages, user } = useStore();
+  const { navigateTo, sendConciergeMessage, setMessages, user, readingByBookId, booksById } =
+    useStore();
+
+  const dnaTags = useMemo(() => {
+    const tracked = Object.keys(readingByBookId)
+      .map((id) => booksById[id])
+      .filter(Boolean);
+    const dna = readingDNA(tracked);
+    return [...dna.genres, ...dna.moods].slice(0, 4);
+  }, [readingByBookId, booksById]);
 
   return (
     <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-10 md:py-14 space-y-8">
@@ -79,13 +90,21 @@ export default function ConciergePage() {
                 {user ? 'View shelf ↗' : 'Sign in ↗'}
               </button>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {['Hopeful', 'Reflective', 'Literary fiction', 'Personal growth'].map((tag) => (
-                <span key={tag} className="px-3 py-1 rounded-full bg-white text-[12px] font-medium">
-                  {tag}
-                </span>
-              ))}
-            </div>
+            {dnaTags.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {dnaTags.map((tag) => (
+                  <span key={tag} className="px-3 py-1 rounded-full bg-white text-[12px] font-medium">
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[12.5px] text-[#52525B]">
+                {user
+                  ? 'Track a few books on your shelf and your DNA will appear here.'
+                  : 'Sign in and track some books to build your reading DNA.'}
+              </p>
+            )}
           </div>
 
           <div className="bg-[#D6FC51] rounded-[20px] border border-[#18181B]/15 p-6 space-y-2">

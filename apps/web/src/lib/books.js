@@ -2,6 +2,8 @@
 // book shape used by the pages (originally the hard-coded BOOKS in App.jsx).
 // Demo-fallback books already use the UI shape; API books are normalized here.
 
+import { MOODS } from '../data/demoBooks.js';
+
 const PALETTES = [
   { cardBg: '#EBE3FC', coverBg: '#FF7349' },
   { cardBg: '#EDE9DF', coverBg: '#C6B7FA' },
@@ -159,7 +161,53 @@ export function normalizeReview(apiReview) {
     rating: apiReview.rating || 5,
     title: apiReview.title || '',
     quote: apiReview.body || '',
+    bookId: apiReview.book ? apiReview.book.id : null,
+    bookTitle: apiReview.book ? apiReview.book.title : '',
+    createdAt: apiReview.createdAt || null,
   };
+}
+
+// GraphQL returns ReadingStatus enum names (WANT_TO_READ / READ / ...);
+// the UI uses the Django values (want_to_read / read / ...).
+export function normalizeReadingEntry(entry) {
+  return {
+    id: entry.id,
+    bookId: entry.book.id,
+    status: String(entry.status || '').toLowerCase(),
+    rating: entry.rating ?? null,
+    finishedDate: entry.finishedDate || null,
+    book: normalizeBook(entry.book),
+  };
+}
+
+// "Reading DNA" derived from a reader's tracked books: most frequent
+// genres + the mood shelves those books belong to.
+export function readingDNA(books) {
+  const genreCounts = new Map();
+  for (const book of books || []) {
+    if (book && book.genre) {
+      genreCounts.set(book.genre, (genreCounts.get(book.genre) || 0) + 1);
+    }
+  }
+  const genres = [...genreCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([genre]) => genre);
+  const moods = MOODS.filter((mood) =>
+    (books || []).some((book) => moodMatches(book, mood.id))
+  ).map((mood) => mood.title);
+  return { genres, moods };
+}
+
+export function formatDateLong(isoDate) {
+  if (!isoDate) return '';
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('en-US', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 export function bagTotals(booksById, bag, promoApplied) {

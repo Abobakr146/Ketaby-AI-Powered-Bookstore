@@ -73,4 +73,30 @@ class Command(BaseCommand):
                         status=ReviewStatus.PUBLISHED,
                     )
 
+        # Journal Issue 01 (the editorial previously hard-coded in the frontend).
+        from apps.core.models import JournalArticle
+
+        JournalArticle.objects.update_or_create(
+            slug="unfinished-shelf",
+            defaults={
+                "title": "In praise of the unfinished shelf",
+                "issue_label": "THE FOLIO JOURNAL / ISSUE 01",
+                "headline": "In praise of the unfinished shelf.",
+                "dek": (
+                    "Why the books we haven't read yet are a beautiful reminder "
+                    "of everything still waiting to be discovered."
+                ),
+                "body": (
+                    "We often treat unread books on our nightstand as quiet "
+                    "obligations. Yet every spine waiting its turn is an "
+                    "invitation for a future version of you—a map of "
+                    "possibility rather than a to-do list."
+                ),
+                "quote": "A bookshelf is not a to-do list. It is a map of possibility.",
+                "quote_attribution": "A NOTE FROM OUR EDITORS",
+                "is_published": True,
+            },
+        )
+        self.stdout.write("  journal: unfinished-shelf (Issue 01)")
+
         self.stdout.write(self.style.SUCCESS(f"Seeded {created} demo books."))

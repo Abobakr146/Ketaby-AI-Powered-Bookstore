@@ -29,6 +29,7 @@ class Order(TimestampedModel):
     phone = models.CharField(max_length=32, blank=True, default="")
     payment_method = models.CharField(max_length=20, default="card")
     subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    discount_total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     tax_total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total_price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     status = models.CharField(

@@ -143,18 +143,28 @@ Or from the repo root: `npm run dev:web` / `npm run build:web` / `npm run dev:ap
   `services/semantic-search/` is the planned upgrade and is not yet wired
   into the API.
 
-Known placeholders carried over from the original frontend: shelf
-reading-stats (books read/rated/goal) and the "latest reading note" are
-presentational — there is no reading-progress backend yet (noted in
-`src/pages/ShelfPage.jsx`).
+Shelf data is real: reading-list status/rating/finished-date per book
+(`UserBook`), stats and reading DNA derived from it, latest note = the
+reader's newest review, preferences/profile stored on the user.
+The journal section/modal reads `JournalArticle` rows (seeded Issue 01;
+bundled text only as an offline fallback, like the demo catalogue).
+Still not wired: Google sign-in and password reset (no OAuth/mail
+credentials — the UI says so), server-side cart sync (the bag is a
+persisted guest cart; checkout posts a real order), and the pgvector
+semantic-search concierge upgrade.
 
 ## API surface (apps/api)
 
 - `GET /api/health/` — `{status, publishedBooks}`
 - `GET /api/csrf/` — sets the CSRF cookie for the SPA
+- `POST /api/newsletter/` — store a newsletter signup `{email}`
 - `POST /api/auth/register/`, `.../signin/`, `.../signout/` · `GET /api/auth/me/`
+  (payload includes parsed `preferences`)
 - `POST /graphql/` — queries: `books`, `book`, `categories`, `authors`,
-  `bookReviews`; mutations: `createReview`, `createOrder`
+  `bookReviews`, `journalArticles`, `myReadingList`, `myReviews`;
+  mutations: `createReview`, `createOrder` (incl. server-side `FOLIO10`
+  promo), `setReadingStatus`, `removeReadingStatus`,
+  `updatePreferences`, `updateProfile`
 - Django admin at `/admin/`
 
 GraphiQL is served at `/graphql/` when `DEBUG` is on (dev settings).

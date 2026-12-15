@@ -1,25 +1,66 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowUpRight, Sparkles } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
+import { formatDateLong, readingDNA } from '../lib/books.js';
+import * as api from '../services/api.js';
 import BookCard from '../components/BookCard.jsx';
+import Stars from '../components/Stars.jsx';
 
-// NOTE: reading-stats cards below (books read / rated / goal) and the
-// "latest reading note" are presentational placeholders carried over from
-// the original frontend — there is no reading-progress backend yet.
-// Wishlist ("saved for later" / "Want to read") and the signed-in identity
-// are real (Django session auth + locally persisted wishlist).
+const INPUT_CLASS =
+  'w-full px-4 py-3 rounded-[10px] bg-white border-[1.5px] border-[#18181B]/30 focus:border-[#5E2CED] text-[14px] outline-none';
+
+function friendlyError(error) {
+  if (error instanceof TypeError) return 'Could not reach the Ketaby API.';
+  return error?.message || 'Something went wrong. Please try again.';
+}
+
 export default function ShelfPage() {
-  const { books, booksSource, navigateTo, wishlist, user, signOut, showToast } = useStore();
+  const {
+    booksById,
+    navigateTo,
+    user,
+    signOut,
+    showToast,
+    readingByBookId,
+    myReviews,
+    refreshUser,
+  } = useStore();
   const [shelfTab, setShelfTab] = useState('My books');
-  const [shelfSubTab, setShelfSubTab] = useState('Read');
+  const [shelfSubTab, setShelfSubTab] = useState('read');
 
-  if (!user && booksSource === 'api') {
+  const preferences = user?.preferences || {};
+  const goalTarget = Number(preferences.goalTarget) > 0 ? Number(preferences.goalTarget) : 20;
+
+  const entries = useMemo(() => Object.values(readingByBookId), [readingByBookId]);
+  const readBooks = entries.filter((e) => e.status === 'read');
+  const readingBooks = entries.filter((e) => e.status === 'currently_reading');
+  const wantBooks = entries.filter((e) => e.status === 'want_to_read');
+  const trackedBooks = entries
+    .map((e) => booksById[e.bookId])
+    .filter(Boolean);
+  const dna = useMemo(() => readingDNA(trackedBooks), [trackedBooks]);
+
+  const [prefForm, setPrefForm] = useState({
+    language: preferences.language || 'English',
+    format: preferences.format || 'Paperback',
+    pace: preferences.pace || 'Unhurried',
+    goalTarget: String(goalTarget),
+  });
+  const [profileForm, setProfileForm] = useState({
+    firstName: user?.firstName || '',
+    lastName: user?.lastName || '',
+    email: user?.email || '',
+  });
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  if (!user) {
     return (
       <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-14">
         <div className="bg-white rounded-[24px] border border-[#E5E1D8] p-12 text-center space-y-4 max-w-[560px] mx-auto">
           <h1 className="text-[26px] font-extrabold">Sign in to see your shelf</h1>
           <p className="text-[14.5px] text-[#52525B]">
-            Your saved books and reading notes live here once you&apos;re signed in.
+            Your reading lists, ratings, and notes live here once you&apos;re signed in.
           </p>
           <button
             type="button"
@@ -33,19 +74,64 @@ export default function ShelfPage() {
     );
   }
 
-  const firstName = user?.firstName || 'Alex';
-  const memberSince = user?.dateJoined
-    ? new Date(user.dateJoined).toLocaleDateString('en-US', {
-        month: 'long',
-        year: 'numeric',
-      })
-    : 'March 2025';
-  const firstBook = books[0];
+  const subTabs = [
+    { id: 'read', label: `Read (${readBooks.length})` },
+    { id: 'currently_reading', label: `Currently reading (${readingBooks.length})` },
+    { id: 'want_to_read', label: `Want to read (${wantBooks.length})` },
+  ];
+  const activeEntries =
+    shelfSubTab === 'read'
+      ? readBooks
+      : shelfSubTab === 'currently_reading'
+        ? readingBooks
+        : wantBooks;
+  const latestReview = myReviews[0];
+  const firstName = user.firstName || user.username;
+  const memberSince = user.dateJoined
+    ? new Date(user.dateJoined).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+    : '';
 
-  const shelfBooks =
-    shelfSubTab === 'Want to read'
-      ? books.filter((b) => wishlist.includes(b.id))
-      : books.slice(0, 3);
+  const savePreferences = async (e) => {
+    e.preventDefault();
+    setFormError('');
+    setSaving(true);
+    try {
+      await api.updatePreferences({
+        ...preferences,
+        language: prefForm.language,
+        format: prefForm.format,
+        pace: prefForm.pace,
+        goalTarget: Math.max(1, Number(prefForm.goalTarget) || 20),
+      });
+      await refreshUser();
+      showToast('Preferences saved');
+    } catch (err) {
+      setFormError(friendlyError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveProfile = async (e) => {
+    e.preventDefault();
+    setFormError('');
+    setSaving(true);
+    try {
+      await api.updateProfile(profileForm);
+      await refreshUser();
+      showToast('Profile updated');
+    } catch (err) {
+      setFormError(friendlyError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const sublineFor = (entry) => {
+    if (entry.finishedDate) return `Finished ${formatDateLong(entry.finishedDate)}`;
+    if (entry.rating) return `Your rating: ${entry.rating}/5`;
+    return '';
+  };
 
   return (
     <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-10 md:py-14 space-y-8">
@@ -58,24 +144,22 @@ export default function ShelfPage() {
             Hello, {firstName}.
           </h1>
           <p className="text-[14px] text-[#52525B] mt-1">
-            A curious mind. A growing shelf. Member since {memberSince}.
-            {!user && booksSource === 'demo' && ' (demo profile — sign in for your real shelf)'}
+            A curious mind. A growing shelf.
+            {memberSince && ` Member since ${memberSince}.`}
           </p>
         </div>
         <div className="flex items-center gap-3 self-start sm:self-auto">
-          {user && (
-            <button
-              type="button"
-              onClick={async () => {
-                await signOut();
-                showToast('Signed out');
-                navigateTo('home');
-              }}
-              className="px-4 py-2 rounded-full border border-[#18181B] bg-white text-[13px] font-semibold hover:bg-[#EDE9DF] cursor-pointer"
-            >
-              Sign out
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={async () => {
+              await signOut();
+              showToast('Signed out');
+              navigateTo('home');
+            }}
+            className="px-4 py-2 rounded-full border border-[#18181B] bg-white text-[13px] font-semibold hover:bg-[#EDE9DF] cursor-pointer"
+          >
+            Sign out
+          </button>
           <button
             type="button"
             onClick={() => setShelfTab('Account settings')}
@@ -89,15 +173,12 @@ export default function ShelfPage() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { val: '24', label: 'books read' },
-          { val: '18', label: 'books rated' },
-          { val: String(wishlist.length), label: 'saved for later' },
-          { val: '12 / 20', label: 'yearly reading goal' },
+          { val: String(readBooks.length), label: 'books read' },
+          { val: String(myReviews.length), label: 'books rated' },
+          { val: String(wantBooks.length), label: 'saved for later' },
+          { val: `${readBooks.length} / ${goalTarget}`, label: 'yearly reading goal' },
         ].map((stat, idx) => (
-          <div
-            key={idx}
-            className="bg-[#EBE3FC] rounded-[16px] p-5 sm:p-6 border border-[#18181B]/10"
-          >
+          <div key={idx} className="bg-[#EBE3FC] rounded-[16px] p-5 sm:p-6 border border-[#18181B]/10">
             <div className="text-[28px] sm:text-[32px] font-extrabold tracking-tight">{stat.val}</div>
             <div className="text-[13px] text-[#52525B] mt-1">{stat.label}</div>
           </div>
@@ -109,7 +190,10 @@ export default function ShelfPage() {
           <button
             key={tab}
             type="button"
-            onClick={() => setShelfTab(tab)}
+            onClick={() => {
+              setShelfTab(tab);
+              setFormError('');
+            }}
             className={`px-4 py-2 rounded-full text-[13px] font-semibold transition-colors cursor-pointer ${
               shelfTab === tab ? 'bg-[#5E2CED] text-white' : 'text-[#52525B] hover:bg-[#EDE9DF]'
             }`}
@@ -119,141 +203,201 @@ export default function ShelfPage() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        <div className="lg:col-span-4 space-y-5">
-          <div className="bg-white rounded-[20px] border border-[#E5E1D8] p-6 space-y-5">
-            <h3 className="text-[16px] font-extrabold">Your reading DNA</h3>
+      {shelfTab === 'Reading preferences' ? (
+        <form onSubmit={savePreferences} className="bg-white rounded-[20px] border border-[#E5E1D8] p-6 sm:p-8 space-y-5 max-w-[640px]">
+          <h2 className="text-[20px] font-extrabold">Reading preferences</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <div className="text-[10px] font-bold tracking-[0.08em] uppercase text-[#5E2CED] mb-2">
-                FAVORITE GENRES
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {['Literary fiction', 'Personal growth', 'Memoir & essays'].map((g) => (
-                  <span key={g} className="px-3 py-1 rounded-full bg-[#F7F5F0] text-[12px] font-medium">
-                    {g}
-                  </span>
-                ))}
-              </div>
+              <label className="block text-[12px] font-semibold mb-1.5">Language</label>
+              <select value={prefForm.language} onChange={(e) => setPrefForm({ ...prefForm, language: e.target.value })} className={INPUT_CLASS}>
+                <option>English</option>
+                <option>Arabic</option>
+                <option>French</option>
+              </select>
             </div>
             <div>
-              <div className="text-[10px] font-bold tracking-[0.08em] uppercase text-[#5E2CED] mb-2">
-                THE MOODS YOU LOVE
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {['Hopeful', 'Reflective', 'A little unexpected'].map((m) => (
-                  <span key={m} className="px-3 py-1 rounded-full bg-[#EBE3FC] text-[#5E2CED] text-[12px] font-medium">
-                    {m}
-                  </span>
-                ))}
-              </div>
+              <label className="block text-[12px] font-semibold mb-1.5">Format</label>
+              <select value={prefForm.format} onChange={(e) => setPrefForm({ ...prefForm, format: e.target.value })} className={INPUT_CLASS}>
+                <option>Paperback</option>
+                <option>Hardcover</option>
+                <option>Ebook</option>
+                <option>Audio book</option>
+              </select>
             </div>
             <div>
-              <div className="text-[10px] font-bold tracking-[0.08em] uppercase text-[#5E2CED] mb-2">
-                YOUR PREFERENCES
-              </div>
-              <div className="space-y-1.5 text-[13px]">
-                <div className="flex justify-between">
-                  <span className="text-[#71717A]">Language</span>
-                  <span className="font-semibold">English</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#71717A]">Format</span>
-                  <span className="font-semibold">Paperback</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#71717A]">Pace</span>
-                  <span className="font-semibold">Unhurried</span>
-                </div>
-              </div>
+              <label className="block text-[12px] font-semibold mb-1.5">Pace</label>
+              <select value={prefForm.pace} onChange={(e) => setPrefForm({ ...prefForm, pace: e.target.value })} className={INPUT_CLASS}>
+                <option>Unhurried</option>
+                <option>Moderate</option>
+                <option>Fast</option>
+              </select>
             </div>
-            <button
-              type="button"
-              onClick={() => setShelfTab('Reading preferences')}
-              className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#5E2CED] hover:underline cursor-pointer"
-            >
-              <span>Update preferences</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
+            <div>
+              <label className="block text-[12px] font-semibold mb-1.5">Yearly reading goal (books)</label>
+              <input type="number" min="1" value={prefForm.goalTarget} onChange={(e) => setPrefForm({ ...prefForm, goalTarget: e.target.value })} className={INPUT_CLASS} />
+            </div>
           </div>
-
-          <div className="bg-[#D6FC51] rounded-[20px] border border-[#18181B]/15 p-6 space-y-2">
-            <div className="flex items-center gap-1.5 font-extrabold text-[15px]">
-              <Sparkles className="w-4 h-4" />
-              <span>Better with every book</span>
+          {formError && <p className="text-[13px] text-red-600">{formError}</p>}
+          <button type="submit" disabled={saving} className="px-6 py-3 rounded-full bg-[#5E2CED] text-white text-[14px] font-semibold border-[1.5px] border-[#18181B] cursor-pointer disabled:opacity-60">
+            {saving ? 'Saving…' : 'Save preferences'}
+          </button>
+        </form>
+      ) : shelfTab === 'Account settings' ? (
+        <form onSubmit={saveProfile} className="bg-white rounded-[20px] border border-[#E5E1D8] p-6 sm:p-8 space-y-5 max-w-[640px]">
+          <h2 className="text-[20px] font-extrabold">Account settings</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-[12px] font-semibold mb-1.5">First name</label>
+              <input value={profileForm.firstName} onChange={(e) => setProfileForm({ ...profileForm, firstName: e.target.value })} className={INPUT_CLASS} />
             </div>
-            <p className="text-[13px] text-[#18181B]/85 leading-[1.5]">
-              Your ratings help your AI concierge find stories that feel like you.
-            </p>
+            <div>
+              <label className="block text-[12px] font-semibold mb-1.5">Last name</label>
+              <input value={profileForm.lastName} onChange={(e) => setProfileForm({ ...profileForm, lastName: e.target.value })} className={INPUT_CLASS} />
+            </div>
           </div>
-        </div>
-
-        <div className="lg:col-span-8 space-y-8">
           <div>
-            <h2 className="text-[22px] font-extrabold mb-3">The books that stayed with you.</h2>
-            <div className="flex items-center gap-5 text-[13px] font-semibold border-b border-[#E5E1D8] pb-2.5 mb-6">
-              {[
-                { id: 'Read', label: 'Read (24)' },
-                { id: 'Currently reading', label: 'Currently reading (2)' },
-                { id: 'Want to read', label: `Want to read (${wishlist.length})` },
-              ].map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => setShelfSubTab(st.id)}
-                  className={`cursor-pointer pb-1 ${
-                    shelfSubTab === st.id
-                      ? 'text-[#5E2CED] border-b-2 border-[#5E2CED]'
-                      : 'text-[#71717A]'
-                  }`}
-                >
-                  {st.label}
-                </button>
-              ))}
+            <label className="block text-[12px] font-semibold mb-1.5">Email address</label>
+            <input type="email" required value={profileForm.email} onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })} className={INPUT_CLASS} />
+          </div>
+          <p className="text-[12.5px] text-[#71717A]">Username: {user.username}{memberSince && ` · Member since ${memberSince}`}</p>
+          {formError && <p className="text-[13px] text-red-600">{formError}</p>}
+          <button type="submit" disabled={saving} className="px-6 py-3 rounded-full bg-[#5E2CED] text-white text-[14px] font-semibold border-[1.5px] border-[#18181B] cursor-pointer disabled:opacity-60">
+            {saving ? 'Saving…' : 'Save changes'}
+          </button>
+        </form>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-4 space-y-5">
+            <div className="bg-white rounded-[20px] border border-[#E5E1D8] p-6 space-y-5">
+              <h3 className="text-[16px] font-extrabold">Your reading DNA</h3>
+              <div>
+                <div className="text-[10px] font-bold tracking-[0.08em] uppercase text-[#5E2CED] mb-2">FAVORITE GENRES</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {dna.genres.length > 0 ? dna.genres.map((g) => (
+                    <span key={g} className="px-3 py-1 rounded-full bg-[#F7F5F0] text-[12px] font-medium">{g}</span>
+                  )) : <span className="text-[12.5px] text-[#71717A]">Track a book below to build your DNA.</span>}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] font-bold tracking-[0.08em] uppercase text-[#5E2CED] mb-2">THE MOODS YOU LOVE</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {dna.moods.length > 0 ? dna.moods.map((m) => (
+                    <span key={m} className="px-3 py-1 rounded-full bg-[#EBE3FC] text-[#5E2CED] text-[12px] font-medium">{m}</span>
+                  )) : <span className="text-[12.5px] text-[#71717A]">—</span>}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] font-bold tracking-[0.08em] uppercase text-[#5E2CED] mb-2">YOUR PREFERENCES</div>
+                <div className="space-y-1.5 text-[13px]">
+                  <div className="flex justify-between"><span className="text-[#71717A]">Language</span><span className="font-semibold">{preferences.language || 'Not set'}</span></div>
+                  <div className="flex justify-between"><span className="text-[#71717A]">Format</span><span className="font-semibold">{preferences.format || 'Not set'}</span></div>
+                  <div className="flex justify-between"><span className="text-[#71717A]">Pace</span><span className="font-semibold">{preferences.pace || 'Not set'}</span></div>
+                </div>
+              </div>
+              <button type="button" onClick={() => setShelfTab('Reading preferences')} className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#5E2CED] hover:underline cursor-pointer">
+                <span>Update preferences</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
             </div>
 
-            {shelfBooks.length === 0 ? (
-              <p className="text-[14px] text-[#71717A]">
-                Nothing saved yet — tap the heart on any book to keep it here.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-                {shelfBooks.map((book) => (
-                  <BookCard key={book.id} book={book} />
-                ))}
+            <div className="bg-[#D6FC51] rounded-[20px] border border-[#18181B]/15 p-6 space-y-2">
+              <div className="flex items-center gap-1.5 font-extrabold text-[15px]">
+                <Sparkles className="w-4 h-4" />
+                <span>Better with every book</span>
               </div>
+              <p className="text-[13px] text-[#18181B]/85 leading-[1.5]">
+                Your ratings help your AI concierge find stories that feel like you.
+              </p>
+            </div>
+          </div>
+
+          <div className="lg:col-span-8 space-y-8">
+            {shelfTab === 'Ratings & reviews' ? (
+              myReviews.length === 0 ? (
+                <div className="bg-white rounded-[20px] border border-[#E5E1D8] p-8 text-[14px] text-[#52525B]">
+                  No reviews yet. Open a book and share your first reading note.
+{' '}
+                  <button type="button" onClick={() => navigateTo('discover')} className="text-[#5E2CED] font-semibold hover:underline cursor-pointer">Browse books</button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {myReviews.map((review) => (
+                    <div key={review.id} className="bg-white rounded-[18px] border border-[#E5E1D8] p-6 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <button type="button" onClick={() => review.bookId && navigateTo('book', review.bookId)} className="font-bold text-[15px] text-[#5E2CED] hover:underline cursor-pointer">
+                          {review.bookTitle || 'Your review'}
+                        </button>
+                        <span className="text-[12px] text-[#71717A]">{formatDateLong(review.createdAt)}</span>
+                      </div>
+                      <Stars rating={review.rating} />
+                      {review.title && <div className="text-[13px] font-semibold">{review.title}</div>}
+                      <p className="text-[14px] text-[#3F3F46]">{review.quote}</p>
+                    </div>
+                  ))}
+                </div>
+              )
+            ) : (
+              <>
+                <div>
+                  <h2 className="text-[22px] font-extrabold mb-3">The books that stayed with you.</h2>
+                  <div className="flex items-center gap-5 text-[13px] font-semibold border-b border-[#E5E1D8] pb-2.5 mb-6">
+                    {subTabs.map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setShelfSubTab(st.id)}
+                        className={`cursor-pointer pb-1 ${shelfSubTab === st.id ? 'text-[#5E2CED] border-b-2 border-[#5E2CED]' : 'text-[#71717A]'}`}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {activeEntries.length === 0 ? (
+                    <p className="text-[14px] text-[#71717A]">
+                      Nothing here yet — open a book and use “Want to read”, “Currently reading” or “Read” to track it.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                      {activeEntries.map((entry) => {
+                        const book = booksById[entry.bookId];
+                        if (!book) return null;
+                        return <BookCard key={entry.id || book.id} book={book} subline={sublineFor(entry)} />;
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-[20px] border border-[#E5E1D8] p-6 space-y-3">
+                  <div className="text-[15px] font-extrabold">Your latest reading note</div>
+                  {latestReview ? (
+                    <>
+                      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                        <button type="button" onClick={() => latestReview.bookId && navigateTo('book', latestReview.bookId)} className="font-bold text-[#5E2CED] hover:underline cursor-pointer">
+                          {latestReview.bookTitle}
+                        </button>
+                        <Stars rating={latestReview.rating} sizeClass="w-3.5 h-3.5" />
+                        <span className="text-[#71717A]">{formatDateLong(latestReview.createdAt)}</span>
+                      </div>
+                      <p className="text-[14px] italic text-[#3F3F46]">&ldquo;{latestReview.quote}&rdquo;</p>
+                      <div className="flex items-center gap-5 pt-1 text-[12.5px] font-semibold text-[#5E2CED]">
+                        <button type="button" onClick={() => latestReview.bookId && navigateTo('book', latestReview.bookId)} className="hover:underline cursor-pointer">
+                          View book ↗
+                        </button>
+                        <button type="button" onClick={() => setShelfTab('Ratings & reviews')} className="hover:underline cursor-pointer">
+                          View all my reviews ↗
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-[14px] text-[#71717A]">No reading notes yet — your latest review will appear here.</p>
+                  )}
+                </div>
+              </>
             )}
           </div>
-
-          <div className="bg-white rounded-[20px] border border-[#E5E1D8] p-6 space-y-3">
-            <div className="text-[15px] font-extrabold">Your latest reading note</div>
-            <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-              <span className="font-bold text-[#5E2CED]">{firstBook?.title}</span>
-              <span className="text-[#5E2CED]">★★★★★</span>
-              <span className="text-[#71717A]">{firstBook?.finishedDate || ''}</span>
-            </div>
-            <p className="text-[14px] italic text-[#3F3F46]">
-              &ldquo;A lovely reminder to slow down. I found myself noticing the little things
-              long after the last page.&rdquo;
-            </p>
-            <div className="flex items-center gap-5 pt-1 text-[12.5px] font-semibold text-[#5E2CED]">
-              <button
-                type="button"
-                onClick={() => firstBook && navigateTo('book', firstBook.id)}
-                className="hover:underline cursor-pointer"
-              >
-                Edit review ↗
-              </button>
-              <button
-                type="button"
-                onClick={() => firstBook && navigateTo('book', firstBook.id)}
-                className="hover:underline cursor-pointer"
-              >
-                View all ratings ↗
-              </button>
-            </div>
-          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

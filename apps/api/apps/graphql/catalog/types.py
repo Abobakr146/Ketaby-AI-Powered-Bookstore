@@ -34,13 +34,13 @@ class LanguageType(DjangoObjectType):
 class UserType(DjangoObjectType):
     class Meta:
         model = User
-        fields = ("id", "username", "first_name", "last_name")
+        fields = ("id", "username", "email", "first_name", "last_name", "preferences")
 
 
 class ReviewType(DjangoObjectType):
     class Meta:
         model = Review
-        fields = ("id", "rating", "title", "body", "created_at", "user")
+        fields = ("id", "rating", "title", "body", "created_at", "user", "book")
 
 
 def _fallback_summary(book, meta):

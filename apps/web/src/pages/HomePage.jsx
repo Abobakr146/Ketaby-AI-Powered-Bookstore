@@ -5,12 +5,32 @@ import { DEMO_BOOKS, MOODS } from '../data/demoBooks.js';
 import BookCard from '../components/BookCard.jsx';
 import BookCover from '../components/BookCover.jsx';
 import ConciergeChat from '../components/ConciergeChat.jsx';
+import * as api from '../services/api.js';
 
 export default function HomePage() {
-  const { books, navigateTo, setJournalOpen, setDiscoverMoodId } = useStore();
+  const { books, navigateTo, setJournalOpen, setDiscoverMoodId, journal } = useStore();
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
   const [newsletterError, setNewsletterError] = useState('');
+  const [subscribing, setSubscribing] = useState(false);
+
+  const submitNewsletter = async (e) => {
+    e.preventDefault();
+    setNewsletterError('');
+    setSubscribing(true);
+    try {
+      await api.subscribeNewsletter(newsletterEmail);
+      setSubscribed(true);
+    } catch (err) {
+      setNewsletterError(
+        err instanceof TypeError
+          ? 'Could not reach the Ketaby API — please try again later.'
+          : err.message
+      );
+    } finally {
+      setSubscribing(false);
+    }
+  };
 
   const heroBooks = [books[0], books[1]].filter(Boolean);
   const heroFallback = heroBooks.length >= 2 ? heroBooks : [DEMO_BOOKS[0], DEMO_BOOKS[2]];
@@ -205,16 +225,12 @@ export default function HomePage() {
         <div className="bg-[#141418] text-white rounded-[28px] p-8 sm:p-12 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-6 space-y-5">
             <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#D6FC51]">
-              THE FOLIO JOURNAL &nbsp;/&nbsp; ISSUE 01
+              {journal.issueLabel}
             </div>
             <h2 className="text-[34px] sm:text-[42px] font-extrabold tracking-[-0.025em] leading-[1.08]">
-              In praise of <br className="hidden sm:inline" />
-              the unfinished shelf.
+              {journal.headline}
             </h2>
-            <p className="text-[15px] leading-[1.6] text-[#A1A1AA] max-w-[420px]">
-              Why the books we haven&apos;t read yet are a beautiful reminder
-              of everything still waiting to be discovered.
-            </p>
+            <p className="text-[15px] leading-[1.6] text-[#A1A1AA] max-w-[420px]">{journal.dek}</p>
             <button
               type="button"
               onClick={() => setJournalOpen(true)}
@@ -229,10 +245,10 @@ export default function HomePage() {
               &ldquo;
             </div>
             <blockquote className="text-[26px] sm:text-[32px] font-extrabold tracking-[-0.02em] leading-[1.18] text-[#D6FC51]">
-              A bookshelf is not a to-do list. It is a map of possibility.
+              {journal.quote}
             </blockquote>
             <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#C8BAFA]">
-              A NOTE FROM OUR EDITORS
+              {journal.quoteAttribution}
             </div>
           </div>
         </div>
@@ -261,17 +277,7 @@ export default function HomePage() {
                 <span>You&apos;re on the list. Look out for Issue 02 soon.</span>
               </div>
             ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!newsletterEmail.includes('@')) {
-                    setNewsletterError('Please enter a valid email address.');
-                    return;
-                  }
-                  setNewsletterError('');
-                  setSubscribed(true);
-                }}
-              >
+              <form onSubmit={submitNewsletter}>
                 <div
                   className="flex items-center bg-white border-[1.5px] border-[#18181B] rounded-full p-1.5 pl-6"
                   style={{ boxShadow: '3px 4px 0px #18181B' }}
@@ -285,9 +291,10 @@ export default function HomePage() {
                   />
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 rounded-full bg-[#5E2CED] text-white text-[13.5px] font-semibold hover:bg-[#4E1FD8] shrink-0 cursor-pointer"
+                    disabled={subscribing}
+                    className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 rounded-full bg-[#5E2CED] text-white text-[13.5px] font-semibold hover:bg-[#4E1FD8] shrink-0 cursor-pointer disabled:opacity-60"
                   >
-                    <span>Count me in</span>
+                    <span>{subscribing ? 'Joining…' : 'Count me in'}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>

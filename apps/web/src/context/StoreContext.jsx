@@ -7,8 +7,14 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { DEMO_BOOKS } from '../data/demoBooks.js';
-import { bagTotals, normalizeBook } from '../lib/books.js';
+import { DEFAULT_JOURNAL, DEMO_BOOKS } from '../data/demoBooks.js';
+import {
+  bagTotals,
+  isUuid,
+  normalizeBook,
+  normalizeReadingEntry,
+  normalizeReview,
+} from '../lib/books.js';
 import * as api from '../services/api.js';
 import { recommendBooks } from '../services/recommend.js';
 
@@ -64,17 +70,17 @@ export function StoreProvider({ children }) {
   // display mirror restored/validated via /api/auth/me/ on load).
   const [user, setUser] = useState(() => readStored('ketaby-user-v1', null));
 
+  // Reading list + own reviews (real backend data when signed in).
+  const [readingByBookId, setReadingByBookId] = useState({});
+  const [myReviews, setMyReviews] = useState([]);
+
+  // Journal article (real API data when reachable; bundled fallback otherwise).
+  const [journal, setJournal] = useState(DEFAULT_JOURNAL);
+
   // Bag & wishlist (guest cart persisted locally; checkout posts the items
   // to the backend when they are real API books).
-  const [wishlist, setWishlist] = useState(() =>
-    readStored('ketaby-wishlist-v1', [DEMO_BOOKS[0].id, DEMO_BOOKS[1].id])
-  );
-  const [bag, setBag] = useState(() =>
-    readStored('ketaby-bag-v1', [
-      { id: DEMO_BOOKS[0].id, qty: 1 },
-      { id: DEMO_BOOKS[2].id, qty: 1 },
-    ])
-  );
+  const [wishlist, setWishlist] = useState(() => readStored('ketaby-wishlist-v1', []));
+  const [bag, setBag] = useState(() => readStored('ketaby-bag-v1', []));
   const [promoApplied, setPromoApplied] = useState(false);
   const [discoverMoodId, setDiscoverMoodId] = useState('');
   const [pendingSearch, setPendingSearch] = useState('');
@@ -133,6 +139,124 @@ export function StoreProvider({ children }) {
     };
   }, []);
 
+  // --- Journal + reading list loading ---------------------------------------
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .fetchJournalArticles()
+      .then((articles) => {
+        if (!cancelled && articles.length > 0) {
+          const a = articles[0];
+          setJournal({
+            issueLabel: a.issueLabel || DEFAULT_JOURNAL.issueLabel,
+            headline: a.headline || DEFAULT_JOURNAL.headline,
+            dek: a.dek || DEFAULT_JOURNAL.dek,
+            body: a.body || DEFAULT_JOURNAL.body,
+            quote: a.quote || DEFAULT_JOURNAL.quote,
+            quoteAttribution: a.quoteAttribution || DEFAULT_JOURNAL.quoteAttribution,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const refreshReadingList = useCallback(async () => {
+    const entries = await api.fetchReadingList();
+    const map = {};
+    for (const entry of entries) {
+      const normalized = normalizeReadingEntry(entry);
+      map[normalized.bookId] = normalized;
+    }
+    setReadingByBookId(map);
+    return map;
+  }, []);
+
+  const refreshReviews = useCallback(async () => {
+    const reviews = await api.fetchMyReviews();
+    setMyReviews(reviews.map(normalizeReview));
+  }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setReadingByBookId({});
+      setMyReviews([]);
+      return undefined;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        await refreshReadingList();
+      } catch {
+        if (!cancelled) setReadingByBookId({});
+      }
+      try {
+        if (!cancelled) await refreshReviews();
+      } catch {
+        if (!cancelled) setMyReviews([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, refreshReadingList, refreshReviews]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setBookStatus = useCallback(
+    async (bookId, status, rating = null, finishedDate = null) => {
+      const previous = readingByBookId[bookId];
+      setReadingByBookId((prev) => ({
+        ...prev,
+        [bookId]: { ...(prev[bookId] || {}), bookId, status, rating },
+      }));
+      try {
+        const entry = await api.setReadingStatus(bookId, status, rating, finishedDate);
+        const normalized = normalizeReadingEntry(entry);
+        setReadingByBookId((prev) => ({ ...prev, [bookId]: normalized }));
+        return true;
+      } catch {
+        setReadingByBookId((prev) => {
+          const next = { ...prev };
+          if (previous) next[bookId] = previous;
+          else delete next[bookId];
+          return next;
+        });
+        showToast('Could not save to your shelf — please try again.');
+        return false;
+      }
+    },
+    [readingByBookId, showToast]
+  );
+
+  const clearBookStatus = useCallback(
+    async (bookId) => {
+      const previous = readingByBookId[bookId];
+      setReadingByBookId((prev) => {
+        const next = { ...prev };
+        delete next[bookId];
+        return next;
+      });
+      try {
+        await api.removeReadingStatus(bookId);
+        return true;
+      } catch {
+        if (previous) {
+          setReadingByBookId((prev) => ({ ...prev, [bookId]: previous }));
+        }
+        showToast('Could not update your shelf — please try again.');
+        return false;
+      }
+    },
+    [readingByBookId, showToast]
+  );
+
+  const refreshUser = useCallback(async () => {
+    const me = await api.fetchMe();
+    setUser(me);
+    return me;
+  }, []);
+
   useEffect(() => writeStored('ketaby-user-v1', user), [user]);
   useEffect(() => writeStored('ketaby-wishlist-v1', wishlist), [wishlist]);
   useEffect(() => writeStored('ketaby-bag-v1', bag), [bag]);
@@ -177,8 +301,24 @@ export function StoreProvider({ children }) {
       const exists = wishlist.includes(id);
       setWishlist((prev) => (exists ? prev.filter((x) => x !== id) : [...prev, id]));
       showToast(exists ? 'Removed from your shelf' : 'Saved to your shelf');
+      // Sync to the backend reading list when signed in (API books only).
+      // Never downgrade an existing read/reading entry via the heart.
+      if (user && isUuid(id)) {
+        const entry = readingByBookId[id];
+        if (!exists && !entry) {
+          api
+            .setReadingStatus(id, 'want_to_read')
+            .then(() => refreshReadingList())
+            .catch(() => showToast('Saved on this device — shelf sync failed.'));
+        } else if (exists && entry && entry.status === 'want_to_read') {
+          api
+            .removeReadingStatus(id)
+            .then(() => refreshReadingList())
+            .catch(() => showToast('Removed on this device — shelf sync failed.'));
+        }
+      }
     },
-    [wishlist, showToast]
+    [wishlist, showToast, user, readingByBookId, refreshReadingList]
   );
 
   const addToBag = useCallback(
@@ -210,17 +350,44 @@ export function StoreProvider({ children }) {
   const clearBag = useCallback(() => setBag([]), []);
 
   // --- Auth ---------------------------------------------------------------------
-  const signIn = useCallback(async (email, password) => {
-    const signedInUser = await api.signIn(email, password);
-    setUser(signedInUser);
-    return signedInUser;
-  }, []);
+  // Guest wishlist (localStorage) -> backend reading list, best-effort:
+  // only API-book ids with no existing entry are added as want_to_read.
+  const mergeGuestWishlist = useCallback(async () => {
+    const guestIds = readStored('ketaby-wishlist-v1', []).filter(isUuid);
+    if (guestIds.length === 0) return;
+    try {
+      const entries = await api.fetchReadingList();
+      const known = new Set(entries.map((e) => e.book.id));
+      for (const id of guestIds) {
+        if (!known.has(id)) {
+          await api.setReadingStatus(id, 'want_to_read').catch(() => {});
+        }
+      }
+      await refreshReadingList();
+    } catch {
+      // Offline/API error: guest wishlist remains local-only.
+    }
+  }, [refreshReadingList]);
 
-  const register = useCallback(async (payload) => {
-    const registeredUser = await api.register(payload);
-    setUser(registeredUser);
-    return registeredUser;
-  }, []);
+  const signIn = useCallback(
+    async (email, password) => {
+      const signedInUser = await api.signIn(email, password);
+      setUser(signedInUser);
+      mergeGuestWishlist();
+      return signedInUser;
+    },
+    [mergeGuestWishlist]
+  );
+
+  const register = useCallback(
+    async (payload) => {
+      const registeredUser = await api.register(payload);
+      setUser(registeredUser);
+      mergeGuestWishlist();
+      return registeredUser;
+    },
+    [mergeGuestWishlist]
+  );
 
   const signOut = useCallback(async () => {
     try {
@@ -275,6 +442,14 @@ export function StoreProvider({ children }) {
     signIn,
     register,
     signOut,
+    refreshUser,
+    readingByBookId,
+    setBookStatus,
+    clearBookStatus,
+    refreshReadingList,
+    myReviews,
+    refreshReviews,
+    journal,
     wishlist,
     toggleWishlist,
     bag,

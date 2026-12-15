@@ -6,7 +6,7 @@ import Stars from './Stars.jsx';
 
 // Grid card used on Home, Discover, Book-detail "stay on this shelf" and
 // the reader shelf. (The original App.jsx inlined four near-identical copies.)
-export default function BookCard({ book, showRating = false }) {
+export default function BookCard({ book, showRating = false, subline = null }) {
   const { navigateTo, toggleWishlist, wishlist } = useStore();
   if (!book) return null;
   const isWished = wishlist.includes(book.id);
@@ -50,8 +50,12 @@ export default function BookCard({ book, showRating = false }) {
           </span>
         </div>
       )}
-      {book.finishedDate && (
-        <div className="text-[11px] text-[#71717A] mt-1">Finished {book.finishedDate}</div>
+      {subline ? (
+        <div className="text-[11px] text-[#71717A] mt-1">{subline}</div>
+      ) : (
+        book.finishedDate && (
+          <div className="text-[11px] text-[#71717A] mt-1">Finished {book.finishedDate}</div>
+        )
       )}
     </div>
   );

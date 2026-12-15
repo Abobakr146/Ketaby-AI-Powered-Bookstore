@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
 
 export default function JournalModal() {
-  const { journalOpen, setJournalOpen } = useStore();
+  const { journalOpen, setJournalOpen, journal } = useStore();
   if (!journalOpen) return null;
 
   return (
@@ -22,16 +22,10 @@ export default function JournalModal() {
           <X className="w-4 h-4" />
         </button>
         <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#D6FC51]">
-          THE FOLIO JOURNAL / ISSUE 01
+          {journal.issueLabel}
         </div>
-        <h3 className="text-[28px] font-extrabold leading-tight">
-          In praise of the unfinished shelf.
-        </h3>
-        <p className="text-[14.5px] leading-[1.7] text-[#D4D4D8]">
-          We often treat unread books on our nightstand as quiet obligations.
-          Yet every spine waiting its turn is an invitation for a future
-          version of you—a map of possibility rather than a to-do list.
-        </p>
+        <h3 className="text-[28px] font-extrabold leading-tight">{journal.headline}</h3>
+        <p className="text-[14.5px] leading-[1.7] text-[#D4D4D8]">{journal.body}</p>
       </div>
     </div>
   );

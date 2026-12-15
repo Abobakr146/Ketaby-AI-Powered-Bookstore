@@ -138,20 +138,112 @@ export async function createOrder(payload) {
        $email: String!, $firstName: String!, $lastName: String!,
        $street: String!, $city: String!, $postalCode: String!,
        $state: String!, $country: String!, $phone: String!,
-       $paymentMethod: String!, $items: [OrderItemInput!]!
+       $paymentMethod: String!, $promoCode: String, $items: [OrderItemInput!]!
      ) {
        createOrder(
          email: $email, firstName: $firstName, lastName: $lastName,
          street: $street, city: $city, postalCode: $postalCode,
          state: $state, country: $country, phone: $phone,
-         paymentMethod: $paymentMethod, items: $items
+         paymentMethod: $paymentMethod, promoCode: $promoCode, items: $items
        ) {
-         order { id email subtotal taxTotal totalPrice status itemCount }
+         order { id email subtotal discountTotal taxTotal totalPrice status itemCount }
        }
      }`,
     payload
   );
   return data.createOrder.order;
+}
+
+const READING_ENTRY_FIELDS = `
+  id status rating finishedDate createdAt updatedAt
+  book { ${BOOK_FIELDS} }
+`;
+
+export async function fetchReadingList() {
+  const data = await graphql(`query { myReadingList { ${READING_ENTRY_FIELDS} } }`);
+  return data.myReadingList || [];
+}
+
+export async function setReadingStatus(bookId, status, rating = null, finishedDate = null) {
+  const data = await graphql(
+    `mutation ($id: UUID!, $status: String!, $rating: Int, $finishedDate: String) {
+       setReadingStatus(bookId: $id, status: $status, rating: $rating, finishedDate: $finishedDate) {
+         entry { ${READING_ENTRY_FIELDS} }
+       }
+     }`,
+    { id: bookId, status, rating, finishedDate }
+  );
+  return data.setReadingStatus.entry;
+}
+
+export async function removeReadingStatus(bookId) {
+  const data = await graphql(
+    `mutation ($id: UUID!) { removeReadingStatus(bookId: $id) { ok } }`,
+    { id: bookId }
+  );
+  return data.removeReadingStatus.ok;
+}
+
+export async function fetchMyReviews() {
+  const data = await graphql(
+    `query {
+       myReviews {
+         id rating title body createdAt
+         book { id title }
+         user { id username firstName lastName }
+       }
+     }`
+  );
+  return data.myReviews || [];
+}
+
+export async function updatePreferences(preferences) {
+  const data = await graphql(
+    `mutation ($prefs: String!) {
+       updatePreferences(preferences: $prefs) {
+         user { id username email firstName lastName preferences }
+       }
+     }`,
+    { prefs: JSON.stringify(preferences) }
+  );
+  return data.updatePreferences.user;
+}
+
+export async function updateProfile(payload) {
+  const data = await graphql(
+    `mutation ($firstName: String!, $lastName: String!, $email: String!) {
+       updateProfile(firstName: $firstName, lastName: $lastName, email: $email) {
+         user { id username email firstName lastName preferences }
+       }
+     }`,
+    payload
+  );
+  return data.updateProfile.user;
+}
+
+export async function fetchJournalArticles() {
+  const data = await graphql(
+    `query {
+       journalArticles {
+         id slug title issueLabel headline dek body quote quoteAttribution
+       }
+     }`
+  );
+  return data.journalArticles || [];
+}
+
+export async function subscribeNewsletter(email) {
+  const response = await fetch(`${API_ROOT}api/newsletter/`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload.error || `Subscription failed (${response.status})`);
+  }
+  return payload;
 }
 
 export async function signIn(email, password) {

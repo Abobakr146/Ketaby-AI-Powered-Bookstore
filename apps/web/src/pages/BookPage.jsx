@@ -23,6 +23,10 @@ export default function BookPage() {
     user,
     showToast,
     setPendingSearch,
+    readingByBookId,
+    setBookStatus,
+    clearBookStatus,
+    refreshReviews,
   } = useStore();
   const [detailQty, setDetailQty] = useState(1);
   const [reviews, setReviews] = useState([]);
@@ -53,12 +57,19 @@ export default function BookPage() {
   if (!activeBook) return null;
   const book = activeBook;
   const isWished = wishlist.includes(book.id);
-  const displayName =
-    user && (user.firstName || user.username)
-      ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username
-      : 'Alex Morgan';
+  const displayName = user
+    ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username
+    : 'Reader';
 
   const submitReview = async (text) => {
+    // Reviews are real backend records: publishing requires a signed-in
+    // session (and an API book). Signed-out/demo clicks go to sign-in
+    // instead of faking a local-only review.
+    if (!user || !isUuid(book.id)) {
+      showToast('Sign in to publish a review.');
+      navigateTo('signin');
+      return;
+    }
     const localReview = {
       id: `r-${Date.now()}`,
       author: displayName,
@@ -67,21 +78,30 @@ export default function BookPage() {
       quote: text,
     };
     setReviews((prev) => [localReview, ...prev]);
-    if (isUuid(book.id) && user) {
-      try {
-        await api.createReview(book.id, 5, book.title, text);
-        showToast('Review published');
-        return;
-      } catch {
-        showToast('Review saved on this device — publishing failed, try again later.');
-        return;
-      }
+    try {
+      await api.createReview(book.id, 5, book.title, text);
+      refreshReviews().catch(() => {});
+      showToast('Review published');
+    } catch {
+      setReviews((prev) => prev.filter((r) => r.id !== localReview.id));
+      showToast('Could not publish your review — please try again.');
     }
-    showToast(
-      isUuid(book.id)
-        ? 'Review saved on this device. Sign in to publish it.'
-        : 'Review added'
-    );
+  };
+
+  const STATUS_OPTIONS = [
+    { id: 'want_to_read', label: 'Want to read' },
+    { id: 'currently_reading', label: 'Currently reading' },
+    { id: 'read', label: 'Read' },
+  ];
+  const myStatus = user ? readingByBookId[book.id]?.status || '' : '';
+  const myEntry = user ? readingByBookId[book.id] : null;
+
+  const handleStatusClick = async (status) => {
+    if (myStatus === status) {
+      await clearBookStatus(book.id);
+    } else {
+      await setBookStatus(book.id, status, myEntry?.rating ?? null, myEntry?.finishedDate ?? null);
+    }
   };
 
   return (
@@ -182,6 +202,37 @@ export default function BookPage() {
             <Heart className={`w-4 h-4 ${isWished ? 'fill-[#FF7349] text-[#FF7349]' : ''}`} />
             <span>{isWished ? 'Saved to my shelf' : 'Save to my shelf'}</span>
           </button>
+
+          {user ? (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="text-[12px] font-semibold text-[#71717A]">MY SHELF:</span>
+              {STATUS_OPTIONS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => handleStatusClick(option.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border-[1.5px] cursor-pointer transition-colors ${
+                    myStatus === option.id
+                      ? 'bg-[#5E2CED] text-white border-[#18181B]'
+                      : 'bg-white text-[#18181B] border-[#E5E1D8] hover:border-[#5E2CED]'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+              {myEntry?.rating && (
+                <span className="text-[12px] text-[#71717A]">your rating {myEntry.rating}/5</span>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => navigateTo('signin')}
+              className="text-[12.5px] font-semibold text-[#5E2CED] hover:underline cursor-pointer self-start"
+            >
+              Sign in to track your reading →
+            </button>
+          )}
 
           <div className="text-[12px] text-[#71717A] space-y-0.5 pt-1">
             <div>In stock · Ships in 1–2 business days</div>

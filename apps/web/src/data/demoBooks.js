@@ -220,3 +220,17 @@ export const DEMO_REVIEWS = [
       'Beautiful little essays. Best enjoyed a few pages at a time, with your morning coffee.',
   },
 ];
+
+// Offline fallback for the journal section/modal — the same Issue 01 that
+// seed_demo_books creates in the database (served via GraphQL when the API
+// is reachable, which is the normal path).
+export const DEFAULT_JOURNAL = {
+  issueLabel: 'THE FOLIO JOURNAL / ISSUE 01',
+  headline: 'In praise of the unfinished shelf.',
+  dek:
+    "Why the books we haven't read yet are a beautiful reminder of everything still waiting to be discovered.",
+  body:
+    'We often treat unread books on our nightstand as quiet obligations. Yet every spine waiting its turn is an invitation for a future version of you—a map of possibility rather than a to-do list.',
+  quote: 'A bookshelf is not a to-do list. It is a map of possibility.',
+  quoteAttribution: 'A NOTE FROM OUR EDITORS',
+};
