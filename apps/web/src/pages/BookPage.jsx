@@ -210,45 +210,59 @@ export default function BookPage() {
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={(e) => toggleWishlist(book.id, e)}
-            className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-[#18181B] hover:text-[#5E2CED] cursor-pointer"
-          >
-            <Heart className={`w-4 h-4 ${isWished ? 'fill-[#FF7349] text-[#FF7349]' : ''}`} />
-            <span>{isWished ? 'Saved to my shelf' : 'Save to my shelf'}</span>
-          </button>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={(e) => toggleWishlist(book.id, e)}
+                aria-pressed={isWished}
+                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border-[1.5px] cursor-pointer transition-colors ${
+                  isWished
+                    ? 'bg-[#FF7349] text-white border-[#18181B]'
+                    : 'bg-white text-[#18181B] border-[#E5E1D8] hover:border-[#5E2CED] hover:text-[#5E2CED]'
+                }`}
+              >
+                <Heart className={`w-4 h-4 ${isWished ? 'fill-white text-white' : ''}`} />
+                <span>{isWished ? 'Saved to my shelf' : 'Save to my shelf'}</span>
+              </button>
 
-          {user ? (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-[12px] font-semibold text-[#71717A]">MY SHELF:</span>
-              {STATUS_OPTIONS.map((option) => (
+              {!user && (
                 <button
-                  key={option.id}
                   type="button"
-                  onClick={() => handleStatusClick(option.id)}
-                  className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border-[1.5px] cursor-pointer transition-colors ${
-                    myStatus === option.id
-                      ? 'bg-[#5E2CED] text-white border-[#18181B]'
-                      : 'bg-white text-[#18181B] border-[#E5E1D8] hover:border-[#5E2CED]'
-                  }`}
+                  onClick={() => navigateTo('signin')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold text-[#5E2CED] bg-[#EBE3FC] border-[1.5px] border-[#5E2CED]/25 hover:border-[#5E2CED] transition-colors cursor-pointer"
                 >
-                  {option.label}
+                  <span>Sign in to track your reading</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
                 </button>
-              ))}
-              {myEntry?.rating && (
-                <span className="text-[12px] text-[#71717A]">your rating {myEntry.rating}/5</span>
               )}
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => navigateTo('signin')}
-              className="text-[12.5px] font-semibold text-[#5E2CED] hover:underline cursor-pointer self-start"
-            >
-              Sign in to track your reading →
-            </button>
-          )}
+
+            {user && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#71717A] mr-1">
+                  My shelf
+                </span>
+                {STATUS_OPTIONS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => handleStatusClick(option.id)}
+                    className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border-[1.5px] cursor-pointer transition-colors ${
+                      myStatus === option.id
+                        ? 'bg-[#5E2CED] text-white border-[#18181B]'
+                        : 'bg-white text-[#18181B] border-[#E5E1D8] hover:border-[#5E2CED]'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+                {myEntry?.rating && (
+                  <span className="text-[12px] text-[#71717A]">your rating {myEntry.rating}/5</span>
+                )}
+              </div>
+            )}
+          </div>
 
           <div className="text-[12px] text-[#71717A] space-y-0.5 pt-1">
             <div>In stock · Ships in 1–2 business days</div>
