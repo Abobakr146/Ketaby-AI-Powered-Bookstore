@@ -68,9 +68,29 @@ class Command(BaseCommand):
         limit = options["limit"]
 
         try:
-            conn = psycopg.connect(url, connect_timeout=15)
-        except Exception as exc:  # never echo the URL/password back
-            raise CommandError(f"Could not connect to Supabase: {type(exc).__name__}: {exc}") from exc
+            # prepare_threshold=None: server-side prepared statements collide
+            # on Supabase's transaction-mode pooler (DuplicatePreparedStatement).
+            conn = psycopg.connect(url, connect_timeout=15, prepare_threshold=None)
+        except Exception as exc:
+            # db.<ref>.supabase.co is IPv6-only; on IPv4-only networks it
+            # cannot be resolved at all. Fall back to the Supabase pooler
+            # (aws-0/aws-1-<region>.pooler.supabase.com:6543), discovered by
+            # trying to authenticate as postgres.<ref> per region.
+            pooler_url = self._discover_pooler_url(url)
+            if pooler_url is None:
+                # never echo the URL/password back
+                raise CommandError(
+                    f"Could not connect to Supabase: {type(exc).__name__}: {exc}"
+                ) from exc
+            self.stdout.write(
+                "Direct host unreachable (IPv6-only?); using Supabase pooler instead."
+            )
+            try:
+                conn = psycopg.connect(pooler_url, connect_timeout=15, prepare_threshold=None)
+            except Exception as pooler_exc:
+                raise CommandError(
+                    f"Could not connect via pooler either: {type(pooler_exc).__name__}: {pooler_exc}"
+                ) from pooler_exc
 
         with conn:
             with conn.cursor() as cur:
@@ -90,6 +110,52 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS(f"Dry run: {len(records)} book(s) found in Supabase."))
         else:
             self.stdout.write(self.style.SUCCESS(f"Imported {imported} book(s) from Supabase."))
+
+    _POOLER_REGIONS = [
+        "us-east-1", "us-east-2", "us-west-1", "us-west-2", "ca-central-1",
+        "eu-west-1", "eu-west-2", "eu-west-3", "eu-central-1", "eu-central-2",
+        "eu-north-1", "ap-southeast-1", "ap-southeast-2", "ap-northeast-1",
+        "ap-northeast-2", "ap-south-1", "sa-east-1", "af-south-1",
+        "me-central-1", "ap-southeast-3",
+    ]
+
+    def _discover_pooler_url(self, direct_url):
+        """Find the pooler host for db.<ref>.supabase.co, or None.
+
+        Wrong-region poolers reject postgres.<ref> with ENOTFOUND, so a
+        successful SELECT 1 identifies the project's region.
+        """
+        from urllib.parse import quote, unquote, urlparse
+
+        import psycopg
+
+        parsed = urlparse(direct_url)
+        host = parsed.hostname or ""
+        parts = host.split(".")
+        if len(parts) < 4 or parts[0] != "db":
+            return None
+        ref = parts[1]
+        password = unquote(parsed.password or "")
+        for region in self._POOLER_REGIONS:
+            for prefix in ("aws-0", "aws-1"):
+                pooler_host = f"{prefix}-{region}.pooler.supabase.com"
+                try:
+                    with psycopg.connect(
+                        host=pooler_host, port=6543, user=f"postgres.{ref}",
+                        password=password, dbname="postgres", connect_timeout=5,
+                        prepare_threshold=None,
+                    ) as probe:
+                        with probe.cursor() as cur:
+                            cur.execute("SELECT 1")
+                            cur.fetchone()
+                    user = quote(f"postgres.{ref}", safe="")
+                    return (
+                        f"postgresql://{user}:{quote(password, safe='')}"
+                        f"@{pooler_host}:6543/postgres"
+                    )
+                except Exception:
+                    continue
+        return None
 
     def _columns(self, cur, schema, table):
         cur.execute(

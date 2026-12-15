@@ -72,6 +72,15 @@ source average rating/count in `meta_data`). It is idempotent (matched by
 the deterministic slug `supabase-<book_id>`). If `DATABASE_URL` points at
 the same Supabase Postgres, the import writes `catalog_*` tables in that
 database. The command refuses placeholder passwords (`[YOUR-PASSWORD]`).
+Put `SUPABASE_DATABASE_URL=...` in `apps/api/.env` (git-ignored — never in
+the tracked `.env.example`) and the command picks it up automatically.
+
+Note: `db.<ref>.supabase.co` is IPv6-only, so on IPv4-only networks the
+direct connection cannot resolve. The command detects that and falls back
+to the Supabase pooler (`aws-0/aws-1-<region>.pooler.supabase.com:6543`,
+user `postgres.<ref>`), discovering the region by authentication probe.
+Verified live: 10 books imported from project `klqxfvepuhawgicowoso`
+(region `aws-1-eu-west-1`) and re-running creates no duplicates.
 
 > ⚠️ A live import needs the real Supabase database password (Supabase
 > dashboard → Project Settings → Database). Until then,
