@@ -1,0 +1,259 @@
+import { useState } from 'react';
+import { ArrowUpRight, Sparkles } from 'lucide-react';
+import { useStore } from '../context/StoreContext.jsx';
+import BookCard from '../components/BookCard.jsx';
+
+// NOTE: reading-stats cards below (books read / rated / goal) and the
+// "latest reading note" are presentational placeholders carried over from
+// the original frontend — there is no reading-progress backend yet.
+// Wishlist ("saved for later" / "Want to read") and the signed-in identity
+// are real (Django session auth + locally persisted wishlist).
+export default function ShelfPage() {
+  const { books, booksSource, navigateTo, wishlist, user, signOut, showToast } = useStore();
+  const [shelfTab, setShelfTab] = useState('My books');
+  const [shelfSubTab, setShelfSubTab] = useState('Read');
+
+  if (!user && booksSource === 'api') {
+    return (
+      <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-14">
+        <div className="bg-white rounded-[24px] border border-[#E5E1D8] p-12 text-center space-y-4 max-w-[560px] mx-auto">
+          <h1 className="text-[26px] font-extrabold">Sign in to see your shelf</h1>
+          <p className="text-[14.5px] text-[#52525B]">
+            Your saved books and reading notes live here once you&apos;re signed in.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigateTo('signin')}
+            className="px-6 py-3 rounded-full bg-[#5E2CED] text-white text-[14px] font-semibold border-[1.5px] border-[#18181B] cursor-pointer"
+          >
+            Sign in
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const firstName = user?.firstName || 'Alex';
+  const memberSince = user?.dateJoined
+    ? new Date(user.dateJoined).toLocaleDateString('en-US', {
+        month: 'long',
+        year: 'numeric',
+      })
+    : 'March 2025';
+  const firstBook = books[0];
+
+  const shelfBooks =
+    shelfSubTab === 'Want to read'
+      ? books.filter((b) => wishlist.includes(b.id))
+      : books.slice(0, 3);
+
+  return (
+    <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-10 md:py-14 space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#5E2CED] mb-1.5">
+            YOUR OWN LITTLE LITERARY WORLD
+          </div>
+          <h1 className="text-[38px] sm:text-[44px] font-extrabold tracking-[-0.03em]">
+            Hello, {firstName}.
+          </h1>
+          <p className="text-[14px] text-[#52525B] mt-1">
+            A curious mind. A growing shelf. Member since {memberSince}.
+            {!user && booksSource === 'demo' && ' (demo profile — sign in for your real shelf)'}
+          </p>
+        </div>
+        <div className="flex items-center gap-3 self-start sm:self-auto">
+          {user && (
+            <button
+              type="button"
+              onClick={async () => {
+                await signOut();
+                showToast('Signed out');
+                navigateTo('home');
+              }}
+              className="px-4 py-2 rounded-full border border-[#18181B] bg-white text-[13px] font-semibold hover:bg-[#EDE9DF] cursor-pointer"
+            >
+              Sign out
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShelfTab('Account settings')}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#18181B] bg-white text-[13px] font-semibold hover:bg-[#EDE9DF] cursor-pointer"
+          >
+            <span>Edit profile</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { val: '24', label: 'books read' },
+          { val: '18', label: 'books rated' },
+          { val: String(wishlist.length), label: 'saved for later' },
+          { val: '12 / 20', label: 'yearly reading goal' },
+        ].map((stat, idx) => (
+          <div
+            key={idx}
+            className="bg-[#EBE3FC] rounded-[16px] p-5 sm:p-6 border border-[#18181B]/10"
+          >
+            <div className="text-[28px] sm:text-[32px] font-extrabold tracking-tight">{stat.val}</div>
+            <div className="text-[13px] text-[#52525B] mt-1">{stat.label}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#E5E1D8] pb-3">
+        {['My books', 'Ratings & reviews', 'Reading preferences', 'Account settings'].map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => setShelfTab(tab)}
+            className={`px-4 py-2 rounded-full text-[13px] font-semibold transition-colors cursor-pointer ${
+              shelfTab === tab ? 'bg-[#5E2CED] text-white' : 'text-[#52525B] hover:bg-[#EDE9DF]'
+            }`}
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div className="lg:col-span-4 space-y-5">
+          <div className="bg-white rounded-[20px] border border-[#E5E1D8] p-6 space-y-5">
+            <h3 className="text-[16px] font-extrabold">Your reading DNA</h3>
+            <div>
+              <div className="text-[10px] font-bold tracking-[0.08em] uppercase text-[#5E2CED] mb-2">
+                FAVORITE GENRES
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {['Literary fiction', 'Personal growth', 'Memoir & essays'].map((g) => (
+                  <span key={g} className="px-3 py-1 rounded-full bg-[#F7F5F0] text-[12px] font-medium">
+                    {g}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-bold tracking-[0.08em] uppercase text-[#5E2CED] mb-2">
+                THE MOODS YOU LOVE
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {['Hopeful', 'Reflective', 'A little unexpected'].map((m) => (
+                  <span key={m} className="px-3 py-1 rounded-full bg-[#EBE3FC] text-[#5E2CED] text-[12px] font-medium">
+                    {m}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-bold tracking-[0.08em] uppercase text-[#5E2CED] mb-2">
+                YOUR PREFERENCES
+              </div>
+              <div className="space-y-1.5 text-[13px]">
+                <div className="flex justify-between">
+                  <span className="text-[#71717A]">Language</span>
+                  <span className="font-semibold">English</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#71717A]">Format</span>
+                  <span className="font-semibold">Paperback</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#71717A]">Pace</span>
+                  <span className="font-semibold">Unhurried</span>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShelfTab('Reading preferences')}
+              className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#5E2CED] hover:underline cursor-pointer"
+            >
+              <span>Update preferences</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="bg-[#D6FC51] rounded-[20px] border border-[#18181B]/15 p-6 space-y-2">
+            <div className="flex items-center gap-1.5 font-extrabold text-[15px]">
+              <Sparkles className="w-4 h-4" />
+              <span>Better with every book</span>
+            </div>
+            <p className="text-[13px] text-[#18181B]/85 leading-[1.5]">
+              Your ratings help your AI concierge find stories that feel like you.
+            </p>
+          </div>
+        </div>
+
+        <div className="lg:col-span-8 space-y-8">
+          <div>
+            <h2 className="text-[22px] font-extrabold mb-3">The books that stayed with you.</h2>
+            <div className="flex items-center gap-5 text-[13px] font-semibold border-b border-[#E5E1D8] pb-2.5 mb-6">
+              {[
+                { id: 'Read', label: 'Read (24)' },
+                { id: 'Currently reading', label: 'Currently reading (2)' },
+                { id: 'Want to read', label: `Want to read (${wishlist.length})` },
+              ].map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setShelfSubTab(st.id)}
+                  className={`cursor-pointer pb-1 ${
+                    shelfSubTab === st.id
+                      ? 'text-[#5E2CED] border-b-2 border-[#5E2CED]'
+                      : 'text-[#71717A]'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+
+            {shelfBooks.length === 0 ? (
+              <p className="text-[14px] text-[#71717A]">
+                Nothing saved yet — tap the heart on any book to keep it here.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                {shelfBooks.map((book) => (
+                  <BookCard key={book.id} book={book} />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white rounded-[20px] border border-[#E5E1D8] p-6 space-y-3">
+            <div className="text-[15px] font-extrabold">Your latest reading note</div>
+            <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+              <span className="font-bold text-[#5E2CED]">{firstBook?.title}</span>
+              <span className="text-[#5E2CED]">★★★★★</span>
+              <span className="text-[#71717A]">{firstBook?.finishedDate || ''}</span>
+            </div>
+            <p className="text-[14px] italic text-[#3F3F46]">
+              &ldquo;A lovely reminder to slow down. I found myself noticing the little things
+              long after the last page.&rdquo;
+            </p>
+            <div className="flex items-center gap-5 pt-1 text-[12.5px] font-semibold text-[#5E2CED]">
+              <button
+                type="button"
+                onClick={() => firstBook && navigateTo('book', firstBook.id)}
+                className="hover:underline cursor-pointer"
+              >
+                Edit review ↗
+              </button>
+              <button
+                type="button"
+                onClick={() => firstBook && navigateTo('book', firstBook.id)}
+                className="hover:underline cursor-pointer"
+              >
+                View all ratings ↗
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

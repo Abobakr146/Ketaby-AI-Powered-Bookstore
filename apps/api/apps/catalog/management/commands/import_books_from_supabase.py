@@ -1,0 +1,213 @@
+"""Fetch books from the Supabase Postgres database into the Django catalog.
+
+Source (Supabase, see data/etl/*_etl.py on the aliragy-patch-2 branch):
+    public.books(book_id, book_name, description, book_average_rating, ...)
+    public.authors(author_id, author)          via public.books_authors
+    public.topics(topic_id, topic)             via public.books_topics
+    public.related_subjects(id, related_subject)
+                                               via public.books_related_subjects
+
+Destination: the Django catalog tables in DATABASE_URL (SQLite locally, or
+the same Supabase Postgres when DATABASE_URL points there — in that case this
+command reads public.* and writes catalog_* in the same database).
+
+Usage:
+    SUPABASE_DATABASE_URL=postgresql://postgres:<password>@db.klqxfvepuhawgicowoso.supabase.co:5432/postgres \
+        python manage.py import_books_from_supabase [--dry-run] [--limit N]
+"""
+
+import os
+
+from django.core.management.base import BaseCommand, CommandError
+
+from apps.catalog.importers import import_book_record
+
+PLACEHOLDERS = ("[YOUR-PASSWORD]", "<password>", "YOUR-PASSWORD", "password")
+
+
+def _first(columns, candidates):
+    for candidate in candidates:
+        if candidate in columns:
+            return candidate
+    return None
+
+
+class Command(BaseCommand):
+    help = "Import books from Supabase Postgres (public.books + relations) into the catalog."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--dry-run", action="store_true", help="Read only; do not write.")
+        parser.add_argument("--limit", type=int, default=None, help="Limit books imported.")
+        parser.add_argument("--url", default=None, help="Supabase URL (defaults to $SUPABASE_DATABASE_URL or $DATABASE_URL).")
+
+    def handle(self, *args, **options):
+        url = (
+            options["url"]
+            or os.environ.get("SUPABASE_DATABASE_URL")
+            or os.environ.get("DATABASE_URL")
+            or ""
+        )
+        if not url:
+            raise CommandError(
+                "No Supabase URL configured. Set SUPABASE_DATABASE_URL, e.g. "
+                "postgresql://postgres:<password>@db.klqxfvepuhawgicowoso.supabase.co:5432/postgres"
+            )
+        if any(p in url for p in PLACEHOLDERS):
+            raise CommandError(
+                "SUPABASE_DATABASE_URL still contains a placeholder password. "
+                "Replace [YOUR-PASSWORD] with the real Supabase database password "
+                "(Supabase dashboard -> Project Settings -> Database)."
+            )
+
+        try:
+            import psycopg
+        except ImportError as exc:
+            raise CommandError("psycopg is required: pip install 'psycopg[binary]'") from exc
+
+        dry_run = options["dry_run"]
+        limit = options["limit"]
+
+        try:
+            conn = psycopg.connect(url, connect_timeout=15)
+        except Exception as exc:  # never echo the URL/password back
+            raise CommandError(f"Could not connect to Supabase: {type(exc).__name__}: {exc}") from exc
+
+        with conn:
+            with conn.cursor() as cur:
+                records = self._fetch_records(cur, limit=limit)
+
+        imported = 0
+        for record in records:
+            if dry_run:
+                self.stdout.write(f"  [dry-run] {record['title']}")
+                continue
+            book = import_book_record(record)
+            if book:
+                imported += 1
+                self.stdout.write(f"  {book.slug}  {book.title}")
+
+        if dry_run:
+            self.stdout.write(self.style.SUCCESS(f"Dry run: {len(records)} book(s) found in Supabase."))
+        else:
+            self.stdout.write(self.style.SUCCESS(f"Imported {imported} book(s) from Supabase."))
+
+    def _columns(self, cur, schema, table):
+        cur.execute(
+            """
+            SELECT column_name FROM information_schema.columns
+            WHERE table_schema = %s AND table_name = %s
+            """,
+            (schema, table),
+        )
+        return {row[0] for row in cur.fetchall()}
+
+    def _table_exists(self, cur, schema, table):
+        return bool(self._columns(cur, schema, table))
+
+    def _relation_map(self, cur, join_table, join_book_col, join_other_col, other_table, other_id_col, other_name_col):
+        """Return {book_id: [names]} for a many-to-many relation, or {} if absent."""
+        if not self._table_exists(cur, "public", join_table):
+            return {}
+        if not self._table_exists(cur, "public", other_table):
+            return {}
+        join_cols = self._columns(cur, "public", join_table)
+        other_cols = self._columns(cur, "public", other_table)
+        book_col = _first(join_cols, [join_book_col, "book_id", "books_id", "book"])
+        other_col = _first(join_cols, [join_other_col])
+        other_id = _first(other_cols, [other_id_col, "id"])
+        other_name = _first(other_cols, [other_name_col, "name", other_name_col])
+        if not (book_col and other_col and other_id and other_name):
+            return {}
+        cur.execute(
+            f'SELECT j."{book_col}", o."{other_name}" '
+            f'FROM public."{join_table}" j JOIN public."{other_table}" o '
+            f'ON o."{other_id}" = j."{other_col}"'
+        )
+        result = {}
+        for book_id, name in cur.fetchall():
+            if name:
+                result.setdefault(book_id, []).append(str(name))
+        return result
+
+    def _fetch_records(self, cur, limit=None):
+        if not self._table_exists(cur, "public", "books"):
+            raise CommandError("Supabase table public.books not found — nothing to import.")
+        cols = self._columns(cur, "public", "books")
+        id_col = _first(cols, ["book_id", "id"]) or "book_id"
+        title_col = _first(cols, ["book_name", "title", "name"]) or "book_name"
+        desc_col = _first(cols, ["description", "desc", "summary"])
+        rating_col = _first(cols, ["book_average_rating", "average_rating", "rating"])
+        num_col = _first(cols, ["num_ratings", "rating_count", "ratings_count", "num_ratings_count"])
+        avail_col = _first(cols, ["is_available", "available", "is_published", "published"])
+        isbn_col = _first(cols, ["isbn", "isbn13", "isbn_13"])
+        price_col = _first(cols, ["price", "book_price"])
+        pages_col = _first(cols, ["page_count", "pages", "num_pages", "pagecount"])
+        format_col = _first(cols, ["format", "book_format"])
+        lang_col = _first(cols, ["language_code", "language"])
+
+        select = [f'"{id_col}"', f'"{title_col}"']
+        for col in [desc_col, rating_col, num_col, avail_col, isbn_col, price_col, pages_col, format_col, lang_col]:
+            if col and col not in select:
+                select.append(f'"{col}"')
+        # Inline array columns, when present, are handled below by name.
+        sql = f"SELECT {', '.join(select)} FROM public.books ORDER BY \"{id_col}\""
+        if limit:
+            sql += f" LIMIT {int(limit)}"
+        cur.execute(sql)
+        rows = cur.fetchall()
+        col_names = [d.name for d in cur.description]
+
+        authors_by_book = self._relation_map(
+            cur, "books_authors", "book_id", "author_id", "authors", "author_id", "author"
+        )
+        topics_by_book = self._relation_map(
+            cur, "books_topics", "book_id", "topic_id", "topics", "topic_id", "topic"
+        )
+        related_by_book = self._relation_map(
+            cur, "books_related_subjects", "book_id", "related_subject_id",
+            "related_subjects", "related_subject_id", "related_subject",
+        )
+
+        records = []
+        for row in rows:
+            data = dict(zip(col_names, row))
+            book_pk = data.get(id_col)
+            title = data.get(title_col)
+            if not title:
+                continue
+
+            authors = list(authors_by_book.get(book_pk, []))
+            if not authors and isinstance(data.get("authors"), (list, tuple)):
+                authors = [str(a) for a in data["authors"] if a]
+
+            categories = list(topics_by_book.get(book_pk, [])) + list(related_by_book.get(book_pk, []))
+            if not categories and isinstance(data.get("topics"), (list, tuple)):
+                categories = [str(c) for c in data["topics"] if c]
+
+            available = data.get(avail_col) if avail_col else True
+            if isinstance(available, str):
+                available = available.strip().lower() in {"true", "1", "yes", "t"}
+
+            records.append(
+                {
+                    "source_prefix": "supabase",
+                    "source_id": book_pk,
+                    "title": str(title),
+                    "description": data.get(desc_col) or "",
+                    "authors": authors,
+                    "categories": categories,
+                    "average_rating": data.get(rating_col) if rating_col else None,
+                    "num_ratings": data.get(num_col) if num_col else None,
+                    "is_available": available,
+                    "isbn": str(data[isbn_col]) if isbn_col and data.get(isbn_col) else "",
+                    "price": data.get(price_col) if price_col else None,
+                    "page_count": data.get(pages_col) if pages_col else None,
+                    "format": str(data[format_col]).lower() if format_col and data.get(format_col) else None,
+                    "language_code": str(data[lang_col])[:3] if lang_col and data.get(lang_col) else "en",
+                    "extra_meta": {
+                        "topics": topics_by_book.get(book_pk, []),
+                        "related_subjects": related_by_book.get(book_pk, []),
+                    },
+                }
+            )
+        return records

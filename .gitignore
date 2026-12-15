@@ -1,8 +1,27 @@
+# OS / editor
+.DS_Store
+.vscode/
+
+# Secrets (never commit real credentials — see .env.example)
+.env
+.env.*
+!.env.example
+
+# Python (apps/api)
 venv/
+.venv/
 __pycache__/
 *.py[cod]
+*.egg-info/
+
+# Django (apps/api)
 db.sqlite3
-.env
 media/
 staticfiles/
-.DS_Store
+
+# Node (apps/web)
+node_modules/
+dist/
+
+# Notebooks (data/)
+.ipynb_checkpoints/

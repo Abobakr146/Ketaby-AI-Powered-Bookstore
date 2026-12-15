@@ -1,0 +1,141 @@
+from decimal import Decimal
+
+import graphene
+from django.db import transaction
+from graphene_django import DjangoObjectType
+from graphql import GraphQLError
+
+from apps.catalog.models import Book
+from apps.orders.models import Order, OrderItem
+from apps.reviews.enums import ReviewStatus
+from apps.reviews.models import Review
+
+from .catalog.types import ReviewType
+
+TAX_RATE = Decimal("0.08")
+
+
+class OrderItemInput(graphene.InputObjectType):
+    book_id = graphene.UUID(required=True)
+    quantity = graphene.Int(required=True)
+
+
+class OrderType(DjangoObjectType):
+    item_count = graphene.Int(required=True)
+
+    def resolve_item_count(self, info):
+        return self.items.count()
+
+    class Meta:
+        model = Order
+        fields = (
+            "id",
+            "email",
+            "first_name",
+            "last_name",
+            "subtotal",
+            "tax_total",
+            "total_price",
+            "status",
+            "item_count",
+            "created_at",
+        )
+
+
+class CreateReview(graphene.Mutation):
+    review = graphene.Field(ReviewType)
+
+    class Arguments:
+        book_id = graphene.UUID(required=True)
+        rating = graphene.Int(required=True)
+        title = graphene.String(required=True)
+        body = graphene.String()
+
+    @staticmethod
+    def mutate(root, info, book_id, rating, title, body=None):
+        user = getattr(info.context, "user", None)
+        if not user or not user.is_authenticated:
+            raise GraphQLError("Sign in to write a review.")
+        if not 1 <= rating <= 5:
+            raise GraphQLError("Rating must be between 1 and 5.")
+        book = Book.objects.filter(id=book_id).first()
+        if book is None:
+            raise GraphQLError("Book not found.")
+        review = Review.objects.create(
+            book=book,
+            user=user,
+            rating=rating,
+            title=title or book.title,
+            body=body or "",
+            status=ReviewStatus.PUBLISHED,
+        )
+        return CreateReview(review=review)
+
+
+class CreateOrder(graphene.Mutation):
+    order = graphene.Field(OrderType)
+
+    class Arguments:
+        email = graphene.String(required=True)
+        first_name = graphene.String(required=True)
+        last_name = graphene.String(required=True)
+        street = graphene.String(required=True)
+        city = graphene.String(required=True)
+        postal_code = graphene.String(required=True)
+        state = graphene.String(default_value="")
+        country = graphene.String(default_value="United States")
+        phone = graphene.String(default_value="")
+        payment_method = graphene.String(default_value="card")
+        items = graphene.List(OrderItemInput, required=True)
+
+    @staticmethod
+    @transaction.atomic
+    def mutate(
+        root, info, email, first_name, last_name, street, city, postal_code,
+        state="", country="United States", phone="", payment_method="card", items=None,
+    ):
+        if not items:
+            raise GraphQLError("Your bag is empty.")
+        books = {}
+        subtotal = Decimal("0")
+        prepared = []
+        for item in items:
+            book = Book.objects.filter(id=item["book_id"]).first()
+            if book is None:
+                raise GraphQLError(f"Book {item['book_id']} was not found.")
+            quantity = max(1, int(item["quantity"]))
+            unit_price = book.price if book.price is not None else Decimal("0")
+            subtotal += unit_price * quantity
+            prepared.append((book, quantity, unit_price))
+            books[book.id] = book
+
+        tax_total = (subtotal * TAX_RATE).quantize(Decimal("0.01"))
+        user = getattr(info.context, "user", None)
+        order = Order.objects.create(
+            user=user if user and user.is_authenticated else None,
+            email=email,
+            first_name=first_name,
+            last_name=last_name,
+            street=street,
+            city=city,
+            state=state or "",
+            postal_code=postal_code,
+            country=country or "United States",
+            phone=phone or "",
+            payment_method=payment_method or "card",
+            subtotal=subtotal,
+            tax_total=tax_total,
+            total_price=subtotal + tax_total,
+        )
+        OrderItem.objects.bulk_create(
+            [
+                OrderItem(order=order, book=book, quantity=qty, unit_price=unit_price)
+                for book, qty, unit_price in prepared
+            ]
+        )
+        return CreateOrder(order=order)
+
+
+class CatalogMutations:
+    create_review = CreateReview.Field()
+    create_order = CreateOrder.Field()

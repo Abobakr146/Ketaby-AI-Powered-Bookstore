@@ -1,1 +1,134 @@
-# Ketaby-AI-Powered-Bookstore-
+# Ketaby — AI-Powered Bookstore (monorepo)
+
+Ketaby is a bookstore storefront with a Django/Graphene API and a React
+frontend. This repository is organized as a monorepo:
+
+```
+.
+├── apps/
+│   ├── api/        # Django backend (was the repo root on `ecommerce`)
+│   │   ├── config/         # Django settings (base/dev/prod) + URL routing
+│   │   ├── apps/           # Django apps: core, accounts, catalog, reviews,
+│   │   │                   #   cart, orders, billing, graphql
+│   │   ├── manage.py
+│   │   └── requirements.txt
+│   └── web/        # Vite + React storefront (from `aliragy-patch-2`, refactored)
+│       └── src/
+│           ├── components/ # Header, Footer, BookCard, BookCover, ConciergeChat, ...
+│           ├── context/    # StoreContext (books, bag, wishlist, auth, chat)
+│           ├── data/       # Bundled demo catalogue (offline fallback)
+│           ├── lib/        # GraphQL -> UI book normalization, pricing, moods
+│           ├── pages/      # Home, Discover, Book, Bag, Checkout, SignIn, Shelf, Concierge
+│           └── services/   # api.js (GraphQL/auth client), recommend.js (concierge)
+├── data/           # ETL scripts + exported Supabase CSV/JSON (from aliragy-patch-2)
+├── services/
+│   └── semantic-search/  # pgvector semantic search over Supabase (optional, heavy deps)
+├── docs/           # digital-bookstore-guide.md
+├── .env.example    # every environment variable, explained
+└── package.json    # root convenience scripts (dev:web / build:web / dev:api)
+```
+
+Branch provenance: backend history is `ecommerce`; the frontend and the
+`data/` + `semantic_search/` code came from `aliragy-patch-2` and were
+refactored into `apps/web` (see below). Everything lives on `ecommerce` now.
+
+## Quick start
+
+### Backend (apps/api)
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate   # from repo root or apps/api
+pip install -r apps/api/requirements.txt
+# Optional in dev: copy .env.example to apps/api/.env and fill in values
+# (DJANGO_SECRET_KEY / DATABASE_URL) when you need Postgres instead of SQLite.
+cd apps/api
+python manage.py migrate
+python manage.py seed_demo_books          # 6 demo books (same titles as the web fallback)
+python manage.py import_books_from_csv    # +10 books from the Supabase CSV export in data/
+python manage.py runserver 127.0.0.1:8000
+```
+
+Without `DATABASE_URL` the API uses SQLite (`apps/api/db.sqlite3`). Set
+`DATABASE_URL` in `apps/api/.env` to use Postgres/Supabase instead.
+`DJANGO_SECRET_KEY` is required outside dev (`config/settings/dev.py` —
+the default used by `manage.py` — provides an insecure dev fallback).
+
+### Import books from Supabase
+
+The Supabase Postgres database holds the source catalogue in
+`public.books` (+ `public.authors`, `public.topics`,
+`public.related_subjects` and the `books_*` join tables; see the ETL
+scripts under `data/etl/`):
+
+```bash
+cd apps/api
+SUPABASE_DATABASE_URL='postgresql://postgres:<password>@db.klqxfvepuhawgicowoso.supabase.co:5432/postgres' \
+  python manage.py import_books_from_supabase [--dry-run] [--limit N]
+```
+
+This reads `public.books` and upserts each book into the Django catalog
+(title, description, authors, topics/related subjects as categories,
+source average rating/count in `meta_data`). It is idempotent (matched by
+the deterministic slug `supabase-<book_id>`). If `DATABASE_URL` points at
+the same Supabase Postgres, the import writes `catalog_*` tables in that
+database. The command refuses placeholder passwords (`[YOUR-PASSWORD]`).
+
+> ⚠️ A live import needs the real Supabase database password (Supabase
+> dashboard → Project Settings → Database). Until then,
+> `import_books_from_csv` imports the cached export
+> (`data/etl/books_database_csv_etl/results/books_database.csv`, 10 books).
+
+### Frontend (apps/web)
+
+```bash
+cd apps/web
+npm install
+cp ../../.env.example .env.local   # optional: uncomment VITE_API_URL there
+npm run dev                        # http://localhost:5173
+npm run build                       # production bundle in dist/
+```
+
+Or from the repo root: `npm run dev:web` / `npm run build:web` / `npm run dev:api`.
+
+## How frontend and backend are linked
+
+- **Catalogue (real):** `StoreContext` loads books from the GraphQL
+  `books` query (`apps/api` `/graphql/`, CORS + CSRF token flow in
+  `src/services/api.js`) and normalizes them in `src/lib/books.js`. If the
+  API is unreachable/empty, the bundled demo catalogue (`src/data/`) is
+  used and the Discover page says so. Book detail, search/filter/sort,
+  ratings (annotated review aggregates, falling back to import metadata)
+  all work off whichever catalogue is loaded. Server-side
+  `books(search:, category_slug:, language_code:, format:, min_rating:, sort:)`
+  is also implemented.
+- **Auth (real):** `/api/auth/register|signin|signout|me/` (Django session
+  cookie). Sign-in/sign-up pages call these; the header/shelf reflect the
+  session. Google button and password-reset are not configured and say so.
+- **Reviews (real):** `bookReviews` query + `createReview` mutation
+  (sign-in required to publish; signed-out notes stay on the device).
+- **Bag/wishlist:** guest state persisted in `localStorage`.
+- **Checkout (real for API books):** `createOrder` mutation records the
+  order (items, prices, 8% tax) server-side; demo-catalogue orders are
+  placed locally and labelled as such. Card inputs are display-only and
+  are never sent to/stored by the server.
+- **Concierge:** keyword scoring over the loaded catalogue
+  (`src/services/recommend.js`, generalizing the original hard-coded
+  demo branches). The pgvector semantic-search service in
+  `services/semantic-search/` is the planned upgrade and is not yet wired
+  into the API.
+
+Known placeholders carried over from the original frontend: shelf
+reading-stats (books read/rated/goal) and the "latest reading note" are
+presentational — there is no reading-progress backend yet (noted in
+`src/pages/ShelfPage.jsx`).
+
+## API surface (apps/api)
+
+- `GET /api/health/` — `{status, publishedBooks}`
+- `GET /api/csrf/` — sets the CSRF cookie for the SPA
+- `POST /api/auth/register/`, `.../signin/`, `.../signout/` · `GET /api/auth/me/`
+- `POST /graphql/` — queries: `books`, `book`, `categories`, `authors`,
+  `bookReviews`; mutations: `createReview`, `createOrder`
+- Django admin at `/admin/`
+
+GraphiQL is served at `/graphql/` when `DEBUG` is on (dev settings).
