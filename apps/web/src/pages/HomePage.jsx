@@ -37,27 +37,26 @@ export default function HomePage() {
 
   return (
     <>
-      <section className="max-w-[1220px] mx-auto px-5 sm:px-8 pt-10 pb-14 md:pt-14 md:pb-20">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-          <div className="lg:col-span-6 space-y-6">
-            <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.08em] uppercase text-[#1D4ED8]">
-              <span className="w-2 h-2 rounded-full bg-[#1D4ED8]" />
-              <span>A LITTLE INTELLIGENCE. A LOT OF HEART.</span>
+      <section className="max-w-[1220px] mx-auto px-5 sm:px-8 pt-12 pb-16 md:pt-16 md:pb-24">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+          <div className="lg:col-span-6 space-y-7">
+            <div className="eyebrow inline-flex items-center gap-3 text-[#2F4A3C]">
+              <span className="w-8 h-px bg-[#2F4A3C]" />
+              <span>A little intelligence. A lot of heart.</span>
             </div>
-            <h1 className="text-[44px] sm:text-[58px] lg:text-[64px] font-extrabold tracking-[-0.03em] leading-[1.03] text-[#0F1C2E]">
+            <h1 className="font-serif text-[44px] sm:text-[58px] lg:text-[66px] font-semibold tracking-[-0.02em] leading-[1.03] text-[#26231D]">
               Your next great read,{' '}
-              <span className="text-[#1D4ED8]">closer than you think.</span>
+              <span className="italic font-medium text-[#2F4A3C]">closer than you think.</span>
             </h1>
-            <p className="text-[16px] sm:text-[17px] leading-[1.6] text-[#475569] max-w-[440px]">
+            <p className="reading-text text-[18px] sm:text-[19px] leading-[1.65] text-[#5A5347] max-w-[470px]">
               Discover books that meet you where you are. Thoughtfully
               curated by readers, thoughtfully matched by AI.
             </p>
-            <div className="flex flex-wrap items-center gap-3.5 pt-1">
+            <div className="flex flex-wrap items-center gap-4 pt-1">
               <button
                 type="button"
                 onClick={() => navigateTo('concierge')}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[#1D4ED8] text-white text-[14px] font-semibold border-[1.5px] border-[#0F1C2E] hover:-translate-y-0.5 transition-transform cursor-pointer"
-                style={{ boxShadow: '3px 4px 0px #0F1C2E' }}
+                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12.5px] font-semibold uppercase tracking-[0.09em] hover:bg-[#243A2E] transition-colors cursor-pointer"
               >
                 <span>Find my next read</span>
                 <ArrowUpRight className="w-4 h-4" />
@@ -65,19 +64,20 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => navigateTo('discover')}
-                className="inline-flex items-center px-6 py-3.5 rounded-full bg-transparent text-[#0F1C2E] text-[14px] font-semibold border-[1.5px] border-[#0F1C2E] hover:bg-[#E6ECF3] transition-colors cursor-pointer"
+                className="inline-flex items-center px-7 py-3.5 rounded-[3px] bg-transparent text-[#26231D] text-[12.5px] font-semibold uppercase tracking-[0.09em] border border-[#26231D]/25 hover:border-[#2F4A3C] hover:text-[#2F4A3C] transition-colors cursor-pointer"
               >
                 Explore the shelves
               </button>
             </div>
-            <p className="text-[12px] text-[#64748B] pt-1">
+            <p className="text-[12.5px] text-[#8A8072] pt-1">
               No endless scrolling. Just a story worth your time.
             </p>
           </div>
 
           <div className="lg:col-span-6 flex justify-center lg:justify-end">
-            <div className="relative w-full max-w-[520px] aspect-[1.06/1] bg-[#C9D9EE] rounded-[24px] overflow-hidden flex items-center justify-center p-6 sm:p-10">
-              <div className="absolute w-[82%] h-[82%] rounded-full border border-[#1D4ED8]/25 pointer-events-none" />
+            <div className="relative w-full max-w-[520px] aspect-[1.06/1] bg-[#D5DED2] rounded-[6px] border border-[#2F4A3C]/10 overflow-hidden flex items-center justify-center p-6 sm:p-10">
+              <div className="absolute inset-4 rounded-[3px] border border-[#2F4A3C]/10 pointer-events-none" />
+              <div className="absolute w-[78%] h-[78%] rounded-full border border-[#2F4A3C]/10 pointer-events-none" />
               <div className="relative flex items-center justify-center -mt-4">
                 {heroBooks[0] && (
                   <div className="-rotate-[8deg] -mr-5 z-10 hover:rotate-[-5deg] transition-transform duration-300">
@@ -102,7 +102,7 @@ export default function HomePage() {
                   </div>
                 )}
                 {heroBooks.length === 0 && (
-                  <div className="text-[13px] font-semibold text-[#0F1C2E]/70 text-center max-w-[240px]">
+                  <div className="text-[13px] font-medium text-[#26231D]/70 text-center max-w-[240px]">
                     {booksLoading
                       ? 'Loading the shelves…'
                       : booksSource === 'offline'
@@ -112,28 +112,27 @@ export default function HomePage() {
                 )}
               </div>
               <div
-                className="absolute bottom-6 right-5 sm:right-7 z-30 bg-white border-[1.5px] border-[#0F1C2E] px-4 py-2.5 -rotate-[3deg]"
-                style={{ boxShadow: '3px 4px 0px #0F1C2E' }}
+                className="absolute bottom-6 right-5 sm:right-7 z-30 bg-[#FCFAF5] border border-[#26231D]/10 px-4 py-3 -rotate-[2deg] rounded-[2px] shadow-soft"
               >
-                <div className="text-[10px] font-bold tracking-[0.06em] uppercase text-[#1D4ED8]">
-                  THE FOLIO EDIT
-                </div>
-                <div className="text-[13px] font-medium text-[#0F1C2E] mt-0.5">
+                <div className="eyebrow text-[10px] text-[#2F4A3C]">The Folio Edit</div>
+                <div className="reading-text text-[14px] text-[#26231D] mt-0.5">
                   A slower kind of discovery
                 </div>
               </div>
-              <div className="absolute bottom-5 left-6 text-[10px] font-bold tracking-[0.06em] uppercase text-[#0F1C2E]">
-                GOOD BOOKS. BETTER CONNECTIONS.
+              <div className="absolute bottom-5 left-6 eyebrow text-[9.5px] text-[#2F4A3C]/80">
+                Good books. Better connections.
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="w-full bg-[#F5C451] border-y border-[#0F1C2E]/10">
-        <div className="max-w-[1220px] mx-auto px-5 sm:px-8 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-[13px] sm:text-[14px] font-bold text-[#0F1C2E]">
-          <div>Independent spirit. Intelligent discovery.</div>
-          <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+      <section className="w-full bg-[#EFE8DA] border-y border-[#DBD1BF]">
+        <div className="max-w-[1220px] mx-auto px-5 sm:px-8 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="font-serif text-[16px] italic text-[#26231D]">
+            Independent spirit. Intelligent discovery.
+          </div>
+          <div className="flex flex-wrap items-center gap-x-8 gap-y-2 text-[11px] font-medium uppercase tracking-[0.13em] text-[#5A5347]">
             <span>Curated by people</span>
             <span>Matched to your taste</span>
             <span>Made for real readers</span>
@@ -141,23 +140,21 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="shelves" className="max-w-[1220px] mx-auto px-5 sm:px-8 py-16 md:py-20">
+      <section id="shelves" className="max-w-[1220px] mx-auto px-5 sm:px-8 py-16 md:py-24">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
           <div>
-            <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#1D4ED8] mb-2">
-              A SHELF WITH YOUR NAME ON IT
-            </div>
-            <h2 className="text-[32px] sm:text-[40px] font-extrabold tracking-[-0.025em] leading-[1.1]">
+            <div className="eyebrow text-[#2F4A3C] mb-3">A shelf with your name on it</div>
+            <h2 className="font-serif text-[34px] sm:text-[42px] font-semibold tracking-[-0.02em] leading-[1.1]">
               Good stories. Great company.
             </h2>
-            <p className="text-[15px] text-[#475569] mt-2">
+            <p className="reading-text text-[17px] text-[#5A5347] mt-2">
               Start with a few favorites. We&apos;ll get to know your kind of book.
             </p>
           </div>
           <button
             type="button"
             onClick={() => navigateTo('discover')}
-            className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold uppercase tracking-[0.08em] text-[#2F4A3C] underline decoration-[#2F4A3C]/30 underline-offset-[6px] hover:decoration-[#2F4A3C] cursor-pointer"
           >
             <span>View all books</span>
             <ArrowUpRight className="w-4 h-4" />
@@ -165,7 +162,7 @@ export default function HomePage() {
         </div>
 
         {books.length === 0 ? (
-          <div className="bg-white rounded-[18px] border border-[#DCE3EC] p-8 text-[14px] text-[#475569]">
+          <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-8 reading-text text-[16px] text-[#5A5347]">
             {booksLoading
               ? 'Loading the shelves…'
               : booksSource === 'offline'
@@ -173,7 +170,7 @@ export default function HomePage() {
                 : 'No books published yet.'}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-7">
             {books.slice(0, 4).map((book) => (
               <BookCard key={book.id} book={book} />
             ))}
@@ -181,16 +178,14 @@ export default function HomePage() {
         )}
       </section>
 
-      <section id="concierge" className="max-w-[1220px] mx-auto px-5 sm:px-8 pb-16 md:pb-20">
-        <div className="bg-[#1D4ED8] rounded-[28px] p-7 sm:p-11 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-5 space-y-5">
-            <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#F5C451]">
-              MEET YOUR AI BOOK CONCIERGE
-            </div>
-            <h2 className="text-[32px] sm:text-[40px] font-extrabold tracking-[-0.025em] leading-[1.08] text-white">
+      <section id="concierge" className="max-w-[1220px] mx-auto px-5 sm:px-8 pb-16 md:pb-24">
+        <div className="bg-[#1E2922] rounded-[6px] p-7 sm:p-11 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-5 space-y-6">
+            <div className="eyebrow text-[#D8BD8A]">Meet your AI book concierge</div>
+            <h2 className="font-serif text-[34px] sm:text-[42px] font-semibold tracking-[-0.02em] leading-[1.08] text-[#F5F0E6]">
               A good recommendation starts with a conversation.
             </h2>
-            <p className="text-[15px] leading-[1.6] text-white/85 max-w-[380px]">
+            <p className="reading-text text-[17px] leading-[1.65] text-[#F5F0E6]/70 max-w-[400px]">
               A mood, a favorite author, a book you couldn&apos;t put down. Tell
               Folio what&apos;s on your mind. We&apos;ll find what belongs on
               your bedside table.
@@ -198,8 +193,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => navigateTo('concierge')}
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[#F5C451] text-[#0F1C2E] text-[14px] font-bold border-[1.5px] border-[#0F1C2E] hover:-translate-y-0.5 transition-transform cursor-pointer"
-              style={{ boxShadow: '3px 4px 0px #0F1C2E' }}
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-[3px] bg-[#D8BD8A] text-[#26231D] text-[12.5px] font-semibold uppercase tracking-[0.09em] hover:bg-[#E4CEA3] transition-colors cursor-pointer"
             >
               <span>Let&apos;s find your next book</span>
               <ArrowUpRight className="w-4 h-4" />
@@ -212,12 +206,13 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="max-w-[1220px] mx-auto px-5 sm:px-8 pb-16 md:pb-20">
-        <div className="mb-8">
-          <h2 className="text-[32px] sm:text-[38px] font-extrabold tracking-[-0.025em]">
+      <section className="max-w-[1220px] mx-auto px-5 sm:px-8 pb-16 md:pb-24">
+        <div className="mb-10">
+          <div className="eyebrow text-[#2F4A3C] mb-3">Browse by feeling</div>
+          <h2 className="font-serif text-[34px] sm:text-[42px] font-semibold tracking-[-0.02em]">
             What are you in the mood for?
           </h2>
-          <p className="text-[15px] text-[#475569] mt-1.5">
+          <p className="reading-text text-[17px] text-[#5A5347] mt-2">
             There&apos;s a book for every version of you.
           </p>
         </div>
@@ -230,83 +225,78 @@ export default function HomePage() {
                 setDiscoverMoodId(mood.id);
                 navigateTo('discover');
               }}
-              className="text-left rounded-[16px] border-[1.5px] border-[#0F1C2E] p-6 flex flex-col justify-between min-h-[168px] transition-transform hover:-translate-y-1 cursor-pointer"
-              style={{ backgroundColor: mood.bg, boxShadow: '4px 5px 0px #0F1C2E' }}
+              className="text-left rounded-[4px] border border-[#26231D]/10 p-6 flex flex-col justify-between min-h-[176px] transition-all duration-300 hover:-translate-y-1 hover:shadow-soft cursor-pointer"
+              style={{ backgroundColor: mood.bg }}
             >
               <div className="flex items-center justify-between w-full">
-                <span className="text-[12px] font-bold">{mood.number}</span>
-                <ArrowUpRight className="w-4 h-4" />
+                <span className="font-serif text-[13px] italic text-[#26231D]/70">{mood.number}</span>
+                <ArrowUpRight className="w-4 h-4 text-[#26231D]/70" />
               </div>
               <div className="mt-8">
-                <div className="text-[20px] font-extrabold tracking-tight">{mood.title}</div>
-                <div className="text-[13px] text-[#0F1C2E]/80 mt-1">{mood.subtitle}</div>
+                <div className="font-serif text-[22px] font-semibold tracking-[-0.01em]">{mood.title}</div>
+                <div className="text-[12.5px] text-[#26231D]/70 mt-1.5">{mood.subtitle}</div>
               </div>
             </button>
           ))}
         </div>
       </section>
 
-      <section id="journal" className="max-w-[1220px] mx-auto px-5 sm:px-8 pb-16 md:pb-20">
-        <div className="bg-[#0B1626] text-white rounded-[28px] p-8 sm:p-12 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-6 space-y-5">
-            <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#F5C451]">
-              {journal.issueLabel}
-            </div>
-            <h2 className="text-[34px] sm:text-[42px] font-extrabold tracking-[-0.025em] leading-[1.08]">
+      <section id="journal" className="max-w-[1220px] mx-auto px-5 sm:px-8 pb-16 md:pb-24">
+        <div className="bg-[#26231D] text-[#F5F0E6] rounded-[6px] p-8 sm:p-12 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-6 space-y-6">
+            <div className="eyebrow text-[#D8BD8A]">{journal.issueLabel}</div>
+            <h2 className="font-serif text-[34px] sm:text-[42px] font-semibold tracking-[-0.02em] leading-[1.08]">
               {journal.headline}
             </h2>
-            <p className="text-[15px] leading-[1.6] text-[#94A3B8] max-w-[420px]">{journal.dek}</p>
+            <p className="reading-text text-[17px] leading-[1.65] text-[#F5F0E6]/65 max-w-[430px]">
+              {journal.dek}
+            </p>
             <button
               type="button"
               onClick={() => setJournalOpen(true)}
-              className="inline-flex items-center gap-1.5 text-[14px] font-bold text-[#F5C451] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold uppercase tracking-[0.08em] text-[#D8BD8A] underline decoration-[#D8BD8A]/30 underline-offset-[6px] hover:decoration-[#D8BD8A] cursor-pointer"
             >
               <span>Read the story</span>
               <ArrowUpRight className="w-4 h-4" />
             </button>
           </div>
-          <div className="lg:col-span-6 lg:border-l lg:border-white/15 lg:pl-12 space-y-6">
-            <div className="text-[44px] font-black leading-none text-[#F5C451] tracking-tighter">
+          <div className="lg:col-span-6 lg:border-l lg:border-[#F5F0E6]/10 lg:pl-12 space-y-6">
+            <div className="font-serif text-[56px] font-medium leading-[0.5] text-[#D8BD8A]">
               &ldquo;
             </div>
-            <blockquote className="text-[26px] sm:text-[32px] font-extrabold tracking-[-0.02em] leading-[1.18] text-[#F5C451]">
+            <blockquote className="font-serif text-[26px] sm:text-[33px] font-medium italic tracking-[-0.015em] leading-[1.22] text-[#D8BD8A]">
               {journal.quote}
             </blockquote>
-            <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#C9D9EE]">
+            <div className="eyebrow text-[11px] text-[#F5F0E6]/55">
               {journal.quoteAttribution}
             </div>
           </div>
         </div>
       </section>
 
-      <section className="border-t border-[#DCE3EC]">
-        <div className="max-w-[1220px] mx-auto px-5 sm:px-8 py-16 md:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-6 space-y-3">
-            <h2 className="text-[34px] sm:text-[42px] font-extrabold tracking-[-0.025em] leading-[1.08] text-[#1D4ED8]">
+      <section className="border-t border-[#DBD1BF]">
+        <div className="max-w-[1220px] mx-auto px-5 sm:px-8 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-6 space-y-4">
+            <div className="eyebrow text-[#2F4A3C]">The Ketaby letter</div>
+            <h2 className="font-serif text-[34px] sm:text-[44px] font-semibold tracking-[-0.02em] leading-[1.08] text-[#26231D]">
               A good read,
               <br />
               straight to your inbox.
             </h2>
-            <p className="text-[15px] leading-[1.6] text-[#475569] max-w-[400px]">
+            <p className="reading-text text-[17px] leading-[1.65] text-[#5A5347] max-w-[420px]">
               The occasional reading list, a new perspective, and books we
               can&apos;t stop talking about. Never more noise.
             </p>
           </div>
           <div className="lg:col-span-6">
             {subscribed ? (
-              <div
-                className="flex items-center gap-3 bg-[#F5C451] border-[1.5px] border-[#0F1C2E] rounded-full px-6 py-4 text-[14px] font-bold"
-                style={{ boxShadow: '3px 4px 0px #0F1C2E' }}
-              >
-                <Check className="w-5 h-5" />
+              <div className="flex items-center gap-3 bg-[#D5DED2] border border-[#2F4A3C]/20 rounded-[4px] px-6 py-4 text-[14px] font-medium text-[#26231D]">
+                <Check className="w-5 h-5 text-[#2F4A3C]" />
                 <span>You&apos;re on the list. Look out for Issue 02 soon.</span>
               </div>
             ) : (
               <form onSubmit={submitNewsletter}>
-                <div
-                  className="flex items-center bg-white border-[1.5px] border-[#0F1C2E] rounded-full p-1.5 pl-6"
-                  style={{ boxShadow: '3px 4px 0px #0F1C2E' }}
-                >
+                <div className="flex items-center bg-[#FCFAF5] border border-[#26231D]/20 rounded-[4px] p-1.5 pl-5 focus-within:border-[#2F4A3C] transition-colors">
                   <input
                     type="email"
                     value={newsletterEmail}
@@ -317,18 +307,18 @@ export default function HomePage() {
                   <button
                     type="submit"
                     disabled={subscribing}
-                    className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 rounded-full bg-[#1D4ED8] text-white text-[13.5px] font-semibold hover:bg-[#1E40AF] shrink-0 cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12px] font-semibold uppercase tracking-[0.08em] hover:bg-[#243A2E] shrink-0 cursor-pointer disabled:opacity-60 transition-colors"
                   >
                     <span>{subscribing ? 'Joining…' : 'Count me in'}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
                 {newsletterError && (
-                  <p className="text-[12px] text-red-600 mt-2 pl-3">{newsletterError}</p>
+                  <p className="text-[12px] text-[#9B3B30] mt-2 pl-2">{newsletterError}</p>
                 )}
               </form>
             )}
-            <p className="text-[12px] text-[#64748B] mt-3 pl-2">
+            <p className="text-[12px] text-[#8A8072] mt-3 pl-1">
               By subscribing, you agree to our Privacy policy. Unsubscribe anytime.
             </p>
           </div>

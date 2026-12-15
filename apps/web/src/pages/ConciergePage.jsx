@@ -24,17 +24,17 @@ export default function ConciergePage() {
   }, [readingByBookId, booksById]);
 
   return (
-    <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-10 md:py-14 space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-12 md:py-16 space-y-9">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
         <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.08em] uppercase text-[#1D4ED8] mb-2">
-            <Sparkles className="w-3.5 h-3.5 fill-[#1D4ED8]" />
-            <span>MEET YOUR AI BOOK CONCIERGE</span>
+          <div className="inline-flex items-center gap-2.5 eyebrow text-[#2F4A3C] mb-3">
+            <Sparkles className="w-3.5 h-3.5 fill-[#2F4A3C]" />
+            <span>Meet your AI book concierge</span>
           </div>
-          <h1 className="text-[36px] sm:text-[44px] font-extrabold tracking-[-0.03em] leading-[1.06]">
+          <h1 className="font-serif text-[38px] sm:text-[48px] font-semibold tracking-[-0.02em] leading-[1.06]">
             Tell Folio what you&apos;re in the mood for.
           </h1>
-          <p className="text-[15px] text-[#475569] mt-2 max-w-[540px]">
+          <p className="reading-text text-[17px] text-[#5A5347] mt-3 max-w-[560px] leading-[1.6]">
             A feeling, a favorite book, a rainy afternoon—describe what you&apos;re
             looking for and we&apos;ll curate a shelf just for you.
           </p>
@@ -52,40 +52,38 @@ export default function ConciergePage() {
               },
             ])
           }
-          className="self-start sm:self-auto px-4 py-2 rounded-full border border-[#0F1C2E] bg-white text-[13px] font-semibold hover:bg-[#E6ECF3] transition-colors cursor-pointer"
+          className="self-start sm:self-auto px-4 py-2.5 rounded-[3px] border border-[#26231D]/20 bg-[#FCFAF5] text-[12px] font-semibold uppercase tracking-[0.07em] hover:border-[#2F4A3C] hover:text-[#2F4A3C] transition-colors cursor-pointer"
         >
           New conversation
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-9 items-start">
         <aside className="lg:col-span-4 space-y-5">
-          <div className="bg-white rounded-[20px] border border-[#DCE3EC] p-6 space-y-4">
-            <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#1D4ED8]">
-              TRY ASKING FOLIO
-            </div>
+          <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-6 space-y-4">
+            <div className="eyebrow text-[#2F4A3C]">Try asking Folio</div>
             <div className="space-y-2.5">
               {PROMPTS.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
                   onClick={() => sendConciergeMessage(prompt)}
-                  className="w-full text-left px-4 py-3 rounded-[12px] bg-[#F3F5F8] hover:bg-[#E3ECF9] border border-[#DCE3EC] hover:border-[#1D4ED8] text-[13px] font-medium transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                  className="w-full text-left px-4 py-3 rounded-[4px] bg-[#F5F0E6] hover:bg-[#EDE5D6] border border-[#DBD1BF] hover:border-[#2F4A3C] text-[13px] font-medium transition-colors flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <span>{prompt}</span>
-                  <ArrowUpRight className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
+                  <ArrowUpRight className="w-3.5 h-3.5 text-[#2F4A3C] shrink-0" />
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="bg-[#E3ECF9] rounded-[20px] border border-[#0F1C2E]/10 p-6 space-y-3">
+          <div className="bg-[#EDE5D6] rounded-[6px] border border-[#DBD1BF] p-6 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[14px] font-extrabold">Your reading DNA</span>
+              <span className="font-serif text-[17px] font-semibold">Your reading DNA</span>
               <button
                 type="button"
                 onClick={() => navigateTo(user ? 'shelf' : 'signin')}
-                className="text-[12px] font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+                className="text-[12px] font-semibold text-[#2F4A3C] hover:underline cursor-pointer"
               >
                 {user ? 'View shelf ↗' : 'Sign in ↗'}
               </button>
@@ -93,13 +91,13 @@ export default function ConciergePage() {
             {dnaTags.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
                 {dnaTags.map((tag) => (
-                  <span key={tag} className="px-3 py-1 rounded-full bg-white text-[12px] font-medium">
+                  <span key={tag} className="px-3 py-1 rounded-[3px] bg-[#FCFAF5] border border-[#DBD1BF] text-[12px] font-medium">
                     {tag}
                   </span>
                 ))}
               </div>
             ) : (
-              <p className="text-[12.5px] text-[#475569]">
+              <p className="reading-text text-[15px] text-[#5A5347]">
                 {user
                   ? 'Track a few books on your shelf and your DNA will appear here.'
                   : 'Sign in and track some books to build your reading DNA.'}
@@ -107,9 +105,9 @@ export default function ConciergePage() {
             )}
           </div>
 
-          <div className="bg-[#F5C451] rounded-[20px] border border-[#0F1C2E]/15 p-6 space-y-2">
-            <div className="font-extrabold text-[15px]">✦ Better with every chat</div>
-            <p className="text-[13px] text-[#0F1C2E]/85 leading-[1.5]">
+          <div className="bg-[#D5DED2] rounded-[6px] border border-[#2F4A3C]/15 p-6 space-y-2">
+            <div className="font-serif text-[17px] font-semibold">✦ Better with every chat</div>
+            <p className="reading-text text-[15px] text-[#3D372E] leading-[1.55]">
               Click any recommended book to explore its details, save it to your
               shelf, or add it straight to your bag.
             </p>

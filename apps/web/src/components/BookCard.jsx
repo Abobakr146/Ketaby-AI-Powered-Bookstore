@@ -16,34 +16,29 @@ export default function BookCard({ book, showRating = false, subline = null }) {
       onClick={() => navigateTo('book', book.id)}
       className="group cursor-pointer flex flex-col"
     >
-      <div
-        className="relative rounded-[18px] p-7 flex items-center justify-center mb-4 transition-transform duration-200 group-hover:-translate-y-1"
-        style={{ backgroundColor: book.cardBg }}
-      >
+      <div className="relative self-center mb-5 transition-transform duration-300 group-hover:-translate-y-1">
+        <BookCover titleLines={book.coverTitle} author={book.author} bgColor={book.coverBg} coverUrl={book.coverUrl} />
         <button
           type="button"
           onClick={(e) => toggleWishlist(book.id, e)}
           aria-label={`Save ${book.title}`}
-          className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-white border border-[#0F1C2E] flex items-center justify-center hover:scale-105 transition-transform cursor-pointer z-10"
+          className="absolute top-2 right-2 w-8 h-8 rounded-[3px] bg-[#FCFAF5] border border-[#26231D]/15 flex items-center justify-center hover:border-[#7B3E34] transition-colors cursor-pointer z-10"
         >
           <Heart
-            className={`w-4 h-4 ${isWished ? 'fill-[#D97706] text-[#D97706]' : 'text-[#0F1C2E]'}`}
+            className={`w-3.5 h-3.5 ${isWished ? 'fill-[#7B3E34] text-[#7B3E34]' : 'text-[#26231D]'}`}
           />
         </button>
-        <BookCover titleLines={book.coverTitle} author={book.author} bgColor={book.coverBg} coverUrl={book.coverUrl} />
       </div>
-      <div className="text-[10px] font-bold tracking-[0.06em] uppercase text-[#1D4ED8] mb-1">
-        {book.category}
-      </div>
-      <h3 className="text-[17px] font-bold group-hover:text-[#1D4ED8] transition-colors">
+      <div className="eyebrow text-[#2F4A3C] mb-1.5">{book.category}</div>
+      <h3 className="font-serif text-[19px] font-semibold leading-snug group-hover:text-[#2F4A3C] transition-colors">
         {book.title}
       </h3>
-      <div className="flex items-center justify-between mt-1 text-[14px]">
-        <span className="text-[#64748B]">{book.author}</span>
-        <span className="font-bold">{formatPrice(book.price)}</span>
+      <div className="flex items-center justify-between mt-1.5 text-[13.5px]">
+        <span className="text-[#8A8072]">{book.author}</span>
+        <span className="font-semibold text-[#26231D]">{formatPrice(book.price)}</span>
       </div>
       {showRating && (
-        <div className="text-[11.5px] text-[#64748B] mt-1 flex items-center gap-1">
+        <div className="text-[11.5px] text-[#8A8072] mt-1.5 flex items-center gap-1.5">
           <Stars rating={book.rating} sizeClass="w-3 h-3" />
           <span>
             {book.rating ?? '—'} · {book.format}
@@ -51,10 +46,10 @@ export default function BookCard({ book, showRating = false, subline = null }) {
         </div>
       )}
       {subline ? (
-        <div className="text-[11px] text-[#64748B] mt-1">{subline}</div>
+        <div className="text-[11px] text-[#8A8072] mt-1">{subline}</div>
       ) : (
         book.finishedDate && (
-          <div className="text-[11px] text-[#64748B] mt-1">Finished {book.finishedDate}</div>
+          <div className="text-[11px] text-[#8A8072] mt-1">Finished {book.finishedDate}</div>
         )
       )}
     </div>

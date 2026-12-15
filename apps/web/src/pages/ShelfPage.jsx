@@ -7,7 +7,9 @@ import BookCard from '../components/BookCard.jsx';
 import Stars from '../components/Stars.jsx';
 
 const INPUT_CLASS =
-  'w-full px-4 py-3 rounded-[10px] bg-white border-[1.5px] border-[#0F1C2E]/30 focus:border-[#1D4ED8] text-[14px] outline-none';
+  'w-full px-4 py-3 rounded-[4px] bg-[#FCFAF5] border border-[#26231D]/20 focus:border-[#2F4A3C] text-[14px] outline-none transition-colors';
+
+const LABEL_CLASS = 'block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5A5347] mb-1.5';
 
 function friendlyError(error) {
   if (error instanceof TypeError) return 'Could not reach the Ketaby API.';
@@ -56,16 +58,16 @@ export default function ShelfPage() {
 
   if (!user) {
     return (
-      <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-14">
-        <div className="bg-white rounded-[24px] border border-[#DCE3EC] p-12 text-center space-y-4 max-w-[560px] mx-auto">
-          <h1 className="text-[26px] font-extrabold">Sign in to see your shelf</h1>
-          <p className="text-[14.5px] text-[#475569]">
+      <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-16">
+        <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-12 text-center space-y-4 max-w-[560px] mx-auto">
+          <h1 className="font-serif text-[30px] font-semibold">Sign in to see your shelf</h1>
+          <p className="reading-text text-[17px] text-[#5A5347]">
             Your reading lists, ratings, and notes live here once you&apos;re signed in.
           </p>
           <button
             type="button"
             onClick={() => navigateTo('signin')}
-            className="px-6 py-3 rounded-full bg-[#1D4ED8] text-white text-[14px] font-semibold border-[1.5px] border-[#0F1C2E] cursor-pointer"
+            className="px-6 py-3 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12.5px] font-semibold uppercase tracking-[0.08em] hover:bg-[#243A2E] transition-colors cursor-pointer"
           >
             Sign in
           </button>
@@ -133,17 +135,21 @@ export default function ShelfPage() {
     return '';
   };
 
+  const ghostButton =
+    'px-4 py-2 rounded-[3px] border border-[#26231D]/20 bg-[#FCFAF5] text-[12px] font-semibold uppercase tracking-[0.06em] hover:border-[#2F4A3C] hover:text-[#2F4A3C] transition-colors cursor-pointer';
+
+  const primaryButton =
+    'px-6 py-3 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12.5px] font-semibold uppercase tracking-[0.08em] hover:bg-[#243A2E] transition-colors cursor-pointer disabled:opacity-60';
+
   return (
-    <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-10 md:py-14 space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-12 md:py-16 space-y-9">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
         <div>
-          <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#1D4ED8] mb-1.5">
-            YOUR OWN LITTLE LITERARY WORLD
-          </div>
-          <h1 className="text-[38px] sm:text-[44px] font-extrabold tracking-[-0.03em]">
+          <div className="eyebrow text-[#2F4A3C] mb-3">Your own little literary world</div>
+          <h1 className="font-serif text-[40px] sm:text-[48px] font-semibold tracking-[-0.02em]">
             Hello, {firstName}.
           </h1>
-          <p className="text-[14px] text-[#475569] mt-1">
+          <p className="reading-text text-[16.5px] text-[#5A5347] mt-2">
             A curious mind. A growing shelf.
             {memberSince && ` Member since ${memberSince}.`}
           </p>
@@ -156,14 +162,14 @@ export default function ShelfPage() {
               showToast('Signed out');
               navigateTo('home');
             }}
-            className="px-4 py-2 rounded-full border border-[#0F1C2E] bg-white text-[13px] font-semibold hover:bg-[#E6ECF3] cursor-pointer"
+            className={ghostButton}
           >
             Sign out
           </button>
           <button
             type="button"
             onClick={() => setShelfTab('Account settings')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#0F1C2E] bg-white text-[13px] font-semibold hover:bg-[#E6ECF3] cursor-pointer"
+            className={`${ghostButton} inline-flex items-center gap-1.5`}
           >
             <span>Edit profile</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -178,14 +184,16 @@ export default function ShelfPage() {
           { val: String(wantBooks.length), label: 'saved for later' },
           { val: `${readBooks.length} / ${goalTarget}`, label: 'yearly reading goal' },
         ].map((stat, idx) => (
-          <div key={idx} className="bg-[#E3ECF9] rounded-[16px] p-5 sm:p-6 border border-[#0F1C2E]/10">
-            <div className="text-[28px] sm:text-[32px] font-extrabold tracking-tight">{stat.val}</div>
-            <div className="text-[13px] text-[#475569] mt-1">{stat.label}</div>
+          <div key={idx} className="bg-[#EDE5D6] rounded-[4px] p-5 sm:p-6 border border-[#DBD1BF]">
+            <div className="font-serif text-[32px] sm:text-[36px] font-semibold tracking-tight text-[#26231D]">
+              {stat.val}
+            </div>
+            <div className="eyebrow text-[10px] text-[#8A8072] mt-2">{stat.label}</div>
           </div>
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#DCE3EC] pb-3">
+      <div className="flex flex-wrap items-center gap-7 border-b border-[#DBD1BF]">
         {['My books', 'Ratings & reviews', 'Reading preferences', 'Account settings'].map((tab) => (
           <button
             key={tab}
@@ -194,8 +202,10 @@ export default function ShelfPage() {
               setShelfTab(tab);
               setFormError('');
             }}
-            className={`px-4 py-2 rounded-full text-[13px] font-semibold transition-colors cursor-pointer ${
-              shelfTab === tab ? 'bg-[#1D4ED8] text-white' : 'text-[#475569] hover:bg-[#E6ECF3]'
+            className={`px-1 py-3 text-[13px] font-semibold transition-colors cursor-pointer border-b-2 -mb-px ${
+              shelfTab === tab
+                ? 'border-[#2F4A3C] text-[#2F4A3C]'
+                : 'border-transparent text-[#8A8072] hover:text-[#26231D]'
             }`}
           >
             {tab}
@@ -204,11 +214,11 @@ export default function ShelfPage() {
       </div>
 
       {shelfTab === 'Reading preferences' ? (
-        <form onSubmit={savePreferences} className="bg-white rounded-[20px] border border-[#DCE3EC] p-6 sm:p-8 space-y-5 max-w-[640px]">
-          <h2 className="text-[20px] font-extrabold">Reading preferences</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <form onSubmit={savePreferences} className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-7 sm:p-9 space-y-6 max-w-[660px]">
+          <h2 className="font-serif text-[24px] font-semibold">Reading preferences</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
-              <label className="block text-[12px] font-semibold mb-1.5">Language</label>
+              <label className={LABEL_CLASS}>Language</label>
               <select value={prefForm.language} onChange={(e) => setPrefForm({ ...prefForm, language: e.target.value })} className={INPUT_CLASS}>
                 <option>English</option>
                 <option>Arabic</option>
@@ -216,7 +226,7 @@ export default function ShelfPage() {
               </select>
             </div>
             <div>
-              <label className="block text-[12px] font-semibold mb-1.5">Format</label>
+              <label className={LABEL_CLASS}>Format</label>
               <select value={prefForm.format} onChange={(e) => setPrefForm({ ...prefForm, format: e.target.value })} className={INPUT_CLASS}>
                 <option>Paperback</option>
                 <option>Hardcover</option>
@@ -225,7 +235,7 @@ export default function ShelfPage() {
               </select>
             </div>
             <div>
-              <label className="block text-[12px] font-semibold mb-1.5">Pace</label>
+              <label className={LABEL_CLASS}>Pace</label>
               <select value={prefForm.pace} onChange={(e) => setPrefForm({ ...prefForm, pace: e.target.value })} className={INPUT_CLASS}>
                 <option>Unhurried</option>
                 <option>Moderate</option>
@@ -233,79 +243,79 @@ export default function ShelfPage() {
               </select>
             </div>
             <div>
-              <label className="block text-[12px] font-semibold mb-1.5">Yearly reading goal (books)</label>
+              <label className={LABEL_CLASS}>Yearly reading goal (books)</label>
               <input type="number" min="1" value={prefForm.goalTarget} onChange={(e) => setPrefForm({ ...prefForm, goalTarget: e.target.value })} className={INPUT_CLASS} />
             </div>
           </div>
-          {formError && <p className="text-[13px] text-red-600">{formError}</p>}
-          <button type="submit" disabled={saving} className="px-6 py-3 rounded-full bg-[#1D4ED8] text-white text-[14px] font-semibold border-[1.5px] border-[#0F1C2E] cursor-pointer disabled:opacity-60">
+          {formError && <p className="text-[13px] text-[#9B3B30]">{formError}</p>}
+          <button type="submit" disabled={saving} className={primaryButton}>
             {saving ? 'Saving…' : 'Save preferences'}
           </button>
         </form>
       ) : shelfTab === 'Account settings' ? (
-        <form onSubmit={saveProfile} className="bg-white rounded-[20px] border border-[#DCE3EC] p-6 sm:p-8 space-y-5 max-w-[640px]">
-          <h2 className="text-[20px] font-extrabold">Account settings</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <form onSubmit={saveProfile} className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-7 sm:p-9 space-y-6 max-w-[660px]">
+          <h2 className="font-serif text-[24px] font-semibold">Account settings</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
-              <label className="block text-[12px] font-semibold mb-1.5">First name</label>
+              <label className={LABEL_CLASS}>First name</label>
               <input value={profileForm.firstName} onChange={(e) => setProfileForm({ ...profileForm, firstName: e.target.value })} className={INPUT_CLASS} />
             </div>
             <div>
-              <label className="block text-[12px] font-semibold mb-1.5">Last name</label>
+              <label className={LABEL_CLASS}>Last name</label>
               <input value={profileForm.lastName} onChange={(e) => setProfileForm({ ...profileForm, lastName: e.target.value })} className={INPUT_CLASS} />
             </div>
           </div>
           <div>
-            <label className="block text-[12px] font-semibold mb-1.5">Email address</label>
+            <label className={LABEL_CLASS}>Email address</label>
             <input type="email" required value={profileForm.email} onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })} className={INPUT_CLASS} />
           </div>
-          <p className="text-[12.5px] text-[#64748B]">Username: {user.username}{memberSince && ` · Member since ${memberSince}`}</p>
-          {formError && <p className="text-[13px] text-red-600">{formError}</p>}
-          <button type="submit" disabled={saving} className="px-6 py-3 rounded-full bg-[#1D4ED8] text-white text-[14px] font-semibold border-[1.5px] border-[#0F1C2E] cursor-pointer disabled:opacity-60">
+          <p className="text-[12.5px] text-[#8A8072]">Username: {user.username}{memberSince && ` · Member since ${memberSince}`}</p>
+          {formError && <p className="text-[13px] text-[#9B3B30]">{formError}</p>}
+          <button type="submit" disabled={saving} className={primaryButton}>
             {saving ? 'Saving…' : 'Save changes'}
           </button>
         </form>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-9">
           <div className="lg:col-span-4 space-y-5">
-            <div className="bg-white rounded-[20px] border border-[#DCE3EC] p-6 space-y-5">
-              <h3 className="text-[16px] font-extrabold">Your reading DNA</h3>
+            <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-7 space-y-6">
+              <h3 className="font-serif text-[20px] font-semibold">Your reading DNA</h3>
               <div>
-                <div className="text-[10px] font-bold tracking-[0.08em] uppercase text-[#1D4ED8] mb-2">FAVORITE GENRES</div>
+                <div className="eyebrow text-[10px] text-[#2F4A3C] mb-2.5">Favorite genres</div>
                 <div className="flex flex-wrap gap-1.5">
                   {dna.genres.length > 0 ? dna.genres.map((g) => (
-                    <span key={g} className="px-3 py-1 rounded-full bg-[#F3F5F8] text-[12px] font-medium">{g}</span>
-                  )) : <span className="text-[12.5px] text-[#64748B]">Track a book below to build your DNA.</span>}
+                    <span key={g} className="px-3 py-1 rounded-[3px] bg-[#EDE5D6] border border-[#DBD1BF] text-[12px] font-medium">{g}</span>
+                  )) : <span className="reading-text text-[15px] text-[#8A8072]">Track a book below to build your DNA.</span>}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] font-bold tracking-[0.08em] uppercase text-[#1D4ED8] mb-2">THE MOODS YOU LOVE</div>
+                <div className="eyebrow text-[10px] text-[#2F4A3C] mb-2.5">The moods you love</div>
                 <div className="flex flex-wrap gap-1.5">
                   {dna.moods.length > 0 ? dna.moods.map((m) => (
-                    <span key={m} className="px-3 py-1 rounded-full bg-[#E3ECF9] text-[#1D4ED8] text-[12px] font-medium">{m}</span>
-                  )) : <span className="text-[12.5px] text-[#64748B]">—</span>}
+                    <span key={m} className="px-3 py-1 rounded-[3px] bg-[#D5DED2] text-[#2F4A3C] text-[12px] font-medium">{m}</span>
+                  )) : <span className="reading-text text-[15px] text-[#8A8072]">—</span>}
                 </div>
               </div>
-              <div>
-                <div className="text-[10px] font-bold tracking-[0.08em] uppercase text-[#1D4ED8] mb-2">YOUR PREFERENCES</div>
-                <div className="space-y-1.5 text-[13px]">
-                  <div className="flex justify-between"><span className="text-[#64748B]">Language</span><span className="font-semibold">{preferences.language || 'Not set'}</span></div>
-                  <div className="flex justify-between"><span className="text-[#64748B]">Format</span><span className="font-semibold">{preferences.format || 'Not set'}</span></div>
-                  <div className="flex justify-between"><span className="text-[#64748B]">Pace</span><span className="font-semibold">{preferences.pace || 'Not set'}</span></div>
+              <div className="pt-5 border-t border-[#DBD1BF]">
+                <div className="eyebrow text-[10px] text-[#2F4A3C] mb-2.5">Your preferences</div>
+                <div className="space-y-2 text-[13px]">
+                  <div className="flex justify-between"><span className="text-[#8A8072]">Language</span><span className="font-medium">{preferences.language || 'Not set'}</span></div>
+                  <div className="flex justify-between"><span className="text-[#8A8072]">Format</span><span className="font-medium">{preferences.format || 'Not set'}</span></div>
+                  <div className="flex justify-between"><span className="text-[#8A8072]">Pace</span><span className="font-medium">{preferences.pace || 'Not set'}</span></div>
                 </div>
               </div>
-              <button type="button" onClick={() => setShelfTab('Reading preferences')} className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#1D4ED8] hover:underline cursor-pointer">
+              <button type="button" onClick={() => setShelfTab('Reading preferences')} className="inline-flex items-center gap-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#2F4A3C] underline decoration-[#2F4A3C]/30 underline-offset-[5px] hover:decoration-[#2F4A3C] cursor-pointer">
                 <span>Update preferences</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="bg-[#F5C451] rounded-[20px] border border-[#0F1C2E]/15 p-6 space-y-2">
-              <div className="flex items-center gap-1.5 font-extrabold text-[15px]">
-                <Sparkles className="w-4 h-4" />
+            <div className="bg-[#D5DED2] rounded-[6px] border border-[#2F4A3C]/15 p-7 space-y-2.5">
+              <div className="flex items-center gap-2 font-serif font-semibold text-[17px]">
+                <Sparkles className="w-4 h-4 text-[#2F4A3C]" />
                 <span>Better with every book</span>
               </div>
-              <p className="text-[13px] text-[#0F1C2E]/85 leading-[1.5]">
+              <p className="reading-text text-[15px] text-[#3D372E] leading-[1.55]">
                 Your ratings help your AI concierge find stories that feel like you.
               </p>
             </div>
@@ -314,24 +324,24 @@ export default function ShelfPage() {
           <div className="lg:col-span-8 space-y-8">
             {shelfTab === 'Ratings & reviews' ? (
               myReviews.length === 0 ? (
-                <div className="bg-white rounded-[20px] border border-[#DCE3EC] p-8 text-[14px] text-[#475569]">
+                <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-8 reading-text text-[16px] text-[#5A5347]">
                   No reviews yet. Open a book and share your first reading note.
 {' '}
-                  <button type="button" onClick={() => navigateTo('discover')} className="text-[#1D4ED8] font-semibold hover:underline cursor-pointer">Browse books</button>
+                  <button type="button" onClick={() => navigateTo('discover')} className="text-[#2F4A3C] font-semibold hover:underline cursor-pointer">Browse books</button>
                 </div>
               ) : (
                 <div className="space-y-4">
                   {myReviews.map((review) => (
-                    <div key={review.id} className="bg-white rounded-[18px] border border-[#DCE3EC] p-6 space-y-2">
+                    <div key={review.id} className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-6 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <button type="button" onClick={() => review.bookId && navigateTo('book', review.bookId)} className="font-bold text-[15px] text-[#1D4ED8] hover:underline cursor-pointer">
+                        <button type="button" onClick={() => review.bookId && navigateTo('book', review.bookId)} className="font-serif font-semibold text-[18px] text-[#2F4A3C] hover:underline cursor-pointer">
                           {review.bookTitle || 'Your review'}
                         </button>
-                        <span className="text-[12px] text-[#64748B]">{formatDateLong(review.createdAt)}</span>
+                        <span className="text-[12px] text-[#8A8072]">{formatDateLong(review.createdAt)}</span>
                       </div>
                       <Stars rating={review.rating} />
                       {review.title && <div className="text-[13px] font-semibold">{review.title}</div>}
-                      <p className="text-[14px] text-[#334155]">{review.quote}</p>
+                      <p className="reading-text text-[16px] text-[#3D372E] leading-[1.65]">{review.quote}</p>
                     </div>
                   ))}
                 </div>
@@ -339,14 +349,18 @@ export default function ShelfPage() {
             ) : (
               <>
                 <div>
-                  <h2 className="text-[22px] font-extrabold mb-3">The books that stayed with you.</h2>
-                  <div className="flex items-center gap-5 text-[13px] font-semibold border-b border-[#DCE3EC] pb-2.5 mb-6">
+                  <h2 className="font-serif text-[27px] font-semibold mb-4">The books that stayed with you.</h2>
+                  <div className="flex flex-wrap items-center gap-6 text-[13px] font-semibold border-b border-[#DBD1BF] pb-3 mb-7">
                     {subTabs.map((st) => (
                       <button
                         key={st.id}
                         type="button"
                         onClick={() => setShelfSubTab(st.id)}
-                        className={`cursor-pointer pb-1 ${shelfSubTab === st.id ? 'text-[#1D4ED8] border-b-2 border-[#1D4ED8]' : 'text-[#64748B]'}`}
+                        className={`cursor-pointer pb-1 border-b-2 -mb-[13px] ${
+                          shelfSubTab === st.id
+                            ? 'text-[#2F4A3C] border-[#2F4A3C]'
+                            : 'text-[#8A8072] border-transparent hover:text-[#26231D]'
+                        }`}
                       >
                         {st.label}
                       </button>
@@ -354,11 +368,11 @@ export default function ShelfPage() {
                   </div>
 
                   {activeEntries.length === 0 ? (
-                    <p className="text-[14px] text-[#64748B]">
+                    <p className="reading-text text-[16px] text-[#8A8072]">
                       Nothing here yet — open a book and use “Want to read”, “Currently reading” or “Read” to track it.
                     </p>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                       {activeEntries.map((entry) => {
                         const book = booksById[entry.bookId];
                         if (!book) return null;
@@ -368,19 +382,19 @@ export default function ShelfPage() {
                   )}
                 </div>
 
-                <div className="bg-white rounded-[20px] border border-[#DCE3EC] p-6 space-y-3">
-                  <div className="text-[15px] font-extrabold">Your latest reading note</div>
+                <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-7 space-y-3.5">
+                  <div className="font-serif text-[19px] font-semibold">Your latest reading note</div>
                   {latestReview ? (
                     <>
                       <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-                        <button type="button" onClick={() => latestReview.bookId && navigateTo('book', latestReview.bookId)} className="font-bold text-[#1D4ED8] hover:underline cursor-pointer">
+                        <button type="button" onClick={() => latestReview.bookId && navigateTo('book', latestReview.bookId)} className="font-semibold text-[#2F4A3C] hover:underline cursor-pointer">
                           {latestReview.bookTitle}
                         </button>
                         <Stars rating={latestReview.rating} sizeClass="w-3.5 h-3.5" />
-                        <span className="text-[#64748B]">{formatDateLong(latestReview.createdAt)}</span>
+                        <span className="text-[#8A8072]">{formatDateLong(latestReview.createdAt)}</span>
                       </div>
-                      <p className="text-[14px] italic text-[#334155]">&ldquo;{latestReview.quote}&rdquo;</p>
-                      <div className="flex items-center gap-5 pt-1 text-[12.5px] font-semibold text-[#1D4ED8]">
+                      <p className="reading-text text-[17px] italic leading-[1.65] text-[#3D372E]">&ldquo;{latestReview.quote}&rdquo;</p>
+                      <div className="flex items-center gap-5 pt-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#2F4A3C]">
                         <button type="button" onClick={() => latestReview.bookId && navigateTo('book', latestReview.bookId)} className="hover:underline cursor-pointer">
                           View book ↗
                         </button>
@@ -390,7 +404,7 @@ export default function ShelfPage() {
                       </div>
                     </>
                   ) : (
-                    <p className="text-[14px] text-[#64748B]">No reading notes yet — your latest review will appear here.</p>
+                    <p className="reading-text text-[16px] text-[#8A8072]">No reading notes yet — your latest review will appear here.</p>
                   )}
                 </div>
               </>

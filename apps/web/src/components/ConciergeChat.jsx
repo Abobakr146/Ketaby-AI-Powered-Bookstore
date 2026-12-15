@@ -21,17 +21,16 @@ export default function ConciergeChat({ variant = 'full' }) {
 
   return (
     <div
-      className={`bg-white rounded-[20px] border-[1.5px] border-[#0F1C2E] overflow-hidden ${
-        compact ? '' : 'flex flex-col min-h-[540px] rounded-[24px]'
+      className={`bg-[#FCFAF5] rounded-[6px] border border-[#26231D]/15 overflow-hidden shadow-soft ${
+        compact ? '' : 'flex flex-col min-h-[540px]'
       }`}
-      style={{ boxShadow: '6px 7px 0px #0F1C2E' }}
     >
-      <div className="px-6 py-4 border-b border-[#DCE3EC] flex items-center gap-2 text-[#1D4ED8] font-bold text-[15px]">
-        <Sparkles className="w-4 h-4 fill-[#1D4ED8]" />
-        <span>Folio concierge</span>
+      <div className="px-6 py-4 border-b border-[#DBD1BF] flex items-center gap-2.5 text-[#26231D]">
+        <Sparkles className="w-4 h-4 text-[#2F4A3C]" />
+        <span className="font-serif text-[17px] font-semibold">Folio concierge</span>
         {!compact && (
-          <span className="ml-auto text-[12px] font-medium text-[#64748B]">
-            Thoughtfully matched to your shelf
+          <span className="ml-auto text-[11px] uppercase tracking-[0.12em] font-medium text-[#8A8072]">
+            Matched to your shelf
           </span>
         )}
       </div>
@@ -47,8 +46,8 @@ export default function ConciergeChat({ variant = 'full' }) {
           msg.role === 'user' ? (
             <div key={msg.id} className="flex justify-end">
               <div
-                className={`bg-[#E3ECF9] text-[#0F1C2E] leading-[1.5] px-4 py-3 rounded-[14px] max-w-[85%] ${
-                  compact ? 'text-[13.5px] sm:max-w-[75%]' : 'text-[14px] sm:max-w-[72%] rounded-[16px]'
+                className={`bg-[#EDE5D6] text-[#26231D] leading-[1.55] px-4 py-3 rounded-[6px] rounded-br-[2px] max-w-[85%] ${
+                  compact ? 'text-[13.5px] sm:max-w-[75%]' : 'text-[14px] sm:max-w-[72%]'
                 }`}
               >
                 {msg.text}
@@ -56,7 +55,7 @@ export default function ConciergeChat({ variant = 'full' }) {
             </div>
           ) : (
             <div key={msg.id} className="space-y-3">
-              <p className={`text-[#334155] ${compact ? 'text-[13.5px]' : 'text-[14px] leading-[1.55]'}`}>
+              <p className={`text-[#3D372E] ${compact ? 'text-[13.5px]' : 'text-[14px] leading-[1.6]'}`}>
                 {msg.text}
               </p>
               {msg.books && msg.books.length > 0 && (
@@ -69,15 +68,15 @@ export default function ConciergeChat({ variant = 'full' }) {
                           key={book.id}
                           type="button"
                           onClick={() => navigateTo('book', book.id)}
-                          className="flex items-center gap-3 p-3 rounded-[12px] bg-[#F3F5F8] border border-[#DCE3EC] hover:border-[#1D4ED8] text-left transition-colors cursor-pointer"
+                          className="flex items-center gap-3 p-3 rounded-[4px] bg-[#F5F0E6] border border-[#DBD1BF] hover:border-[#2F4A3C] text-left transition-colors cursor-pointer"
                         >
                           <div
-                            className="w-9 h-12 rounded-[3px] shrink-0 border border-[#0F1C2E]/20"
+                            className="w-9 h-12 rounded-[2px] shrink-0 border border-[#26231D]/20 shadow-book-sm"
                             style={{ backgroundColor: book.coverBg }}
                           />
                           <div className="min-w-0">
-                            <div className="text-[13px] font-semibold truncate">{book.title}</div>
-                            <div className="text-[12px] text-[#64748B] truncate">{book.author}</div>
+                            <div className="font-serif text-[13.5px] font-semibold truncate">{book.title}</div>
+                            <div className="text-[11.5px] text-[#8A8072] truncate">{book.author}</div>
                           </div>
                         </button>
                       );
@@ -86,7 +85,7 @@ export default function ConciergeChat({ variant = 'full' }) {
                       <div
                         key={book.id}
                         onClick={() => navigateTo('book', book.id)}
-                        className="p-3.5 rounded-[14px] bg-[#F3F5F8] border border-[#DCE3EC] hover:border-[#1D4ED8] transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                        className="p-3.5 rounded-[4px] bg-[#F5F0E6] border border-[#DBD1BF] hover:border-[#2F4A3C] transition-colors flex items-center justify-between gap-3 cursor-pointer"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <BookCover
@@ -97,10 +96,10 @@ export default function ConciergeChat({ variant = 'full' }) {
                             size="xs"
                           />
                           <div className="min-w-0">
-                            <div className="text-[13.5px] font-bold text-[#0F1C2E] truncate">
+                            <div className="font-serif text-[14px] font-semibold text-[#26231D] truncate">
                               {book.title}
                             </div>
-                            <div className="text-[12px] text-[#64748B] truncate">
+                            <div className="text-[11.5px] text-[#8A8072] truncate">
                               {book.author} · {formatPrice(book.price)}
                             </div>
                           </div>
@@ -110,11 +109,11 @@ export default function ConciergeChat({ variant = 'full' }) {
                             type="button"
                             onClick={(e) => toggleWishlist(book.id, e)}
                             aria-label={`Save ${book.title}`}
-                            className="w-7 h-7 rounded-full bg-white border border-[#0F1C2E]/20 flex items-center justify-center cursor-pointer"
+                            className="w-7 h-7 rounded-[3px] bg-[#FCFAF5] border border-[#26231D]/15 flex items-center justify-center hover:border-[#7B3E34] cursor-pointer"
                           >
                             <Heart
                               className={`w-3.5 h-3.5 ${
-                                isWished ? 'fill-[#D97706] text-[#D97706]' : 'text-[#0F1C2E]'
+                                isWished ? 'fill-[#7B3E34] text-[#7B3E34]' : 'text-[#26231D]'
                               }`}
                             />
                           </button>
@@ -125,7 +124,7 @@ export default function ConciergeChat({ variant = 'full' }) {
                               addToBag(book.id, 1);
                             }}
                             aria-label={`Add ${book.title} to bag`}
-                            className="px-2.5 py-1 rounded-full bg-[#1D4ED8] text-white text-[11px] font-semibold cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[10.5px] font-semibold uppercase tracking-[0.05em] hover:bg-[#243A2E] cursor-pointer"
                           >
                             + Bag
                           </button>
@@ -139,7 +138,9 @@ export default function ConciergeChat({ variant = 'full' }) {
           )
         )}
         {isTyping && (
-          <div className="text-[13px] text-[#64748B] italic">Folio is browsing the shelves...</div>
+          <div className="reading-text text-[14px] text-[#8A8072] italic">
+            Folio is browsing the shelves...
+          </div>
         )}
       </div>
 
@@ -148,7 +149,7 @@ export default function ConciergeChat({ variant = 'full' }) {
           e.preventDefault();
           sendConciergeMessage();
         }}
-        className="px-6 py-4 border-t border-[#DCE3EC] flex items-center gap-3 bg-white"
+        className="px-6 py-4 border-t border-[#DBD1BF] flex items-center gap-3 bg-[#FCFAF5]"
       >
         <input
           ref={chatInputRef}
@@ -160,18 +161,14 @@ export default function ConciergeChat({ variant = 'full' }) {
               ? 'Ask me anything about books...'
               : 'Ask me anything about books, moods, or authors...'
           }
-          className="flex-1 text-[14px] bg-transparent outline-none"
+          className="flex-1 text-[14px] bg-transparent outline-none placeholder:text-[#8A8072]"
         />
         <button
           type="submit"
           aria-label="Send message"
-          className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer ${
-            compact
-              ? 'text-[#1D4ED8] hover:bg-[#E3ECF9]'
-              : 'bg-[#1D4ED8] text-white hover:bg-[#1E40AF] transition-colors'
-          }`}
+          className="w-9 h-9 rounded-[3px] flex items-center justify-center cursor-pointer bg-[#2F4A3C] text-[#F5F0E6] hover:bg-[#243A2E] transition-colors"
         >
-          <ArrowUp className="w-4 h-4 stroke-[2.25]" />
+          <ArrowUp className="w-4 h-4 stroke-[2]" />
         </button>
       </form>
     </div>

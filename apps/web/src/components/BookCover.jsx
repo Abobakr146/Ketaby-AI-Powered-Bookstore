@@ -16,7 +16,7 @@ export default function BookCover({
   const sizes = {
     xs: 'w-9 h-12 p-1.5',
     sm: 'w-14 h-20 p-2',
-    md: 'w-[148px] h-[206px] p-4',
+    md: 'w-[176px] h-[244px] p-5',
     lg: 'w-[220px] sm:w-[250px] h-[310px] sm:h-[350px] p-6',
     hero: 'w-[170px] sm:w-[200px] h-[245px] sm:h-[285px] p-5',
   };
@@ -24,7 +24,7 @@ export default function BookCover({
   const titleSizes = {
     xs: 'text-[6px]',
     sm: 'text-[8px]',
-    md: 'text-[18px]',
+    md: 'text-[20px]',
     lg: 'text-[28px] sm:text-[32px]',
     hero: 'text-[22px] sm:text-[25px]',
   };
@@ -37,18 +37,20 @@ export default function BookCover({
     hero: 'text-[9.5px]',
   };
 
-  const shadowStyle =
+  const shadowClass =
     size === 'xs' || size === 'sm'
-      ? '2px 2px 0px #0F1C2E'
+      ? 'shadow-book-sm'
       : size === 'lg' || size === 'hero'
-      ? '6px 7px 0px #0F1C2E'
-      : '4px 5px 0px #0F1C2E';
+        ? 'shadow-book'
+        : 'shadow-book-sm';
+
+  const spine =
+    'absolute left-0 top-0 bottom-0 w-[5px] bg-gradient-to-r from-black/20 via-black/5 to-transparent pointer-events-none';
 
   if (showImage) {
     return (
       <div
-        className={`relative select-none border-[1.5px] border-[#0F1C2E] rounded-[3px] overflow-hidden shrink-0 bg-[#E6ECF3] transition-transform duration-300 ${sizes[size]} ${className}`}
-        style={{ boxShadow: shadowStyle }}
+        className={`relative select-none border border-[#26231D]/30 rounded-l-[1px] rounded-r-[4px] overflow-hidden shrink-0 bg-[#EDE5D6] transition-transform duration-300 ${sizes[size]} ${shadowClass} ${className}`}
       >
         <img
           src={coverUrl}
@@ -57,19 +59,20 @@ export default function BookCover({
           onError={() => setFailedUrl(coverUrl)}
           className="absolute inset-0 w-full h-full object-cover"
         />
+        <div className={spine} />
       </div>
     );
   }
 
   return (
     <div
-      className={`relative select-none border-[1.5px] border-[#0F1C2E] rounded-[3px] flex flex-col justify-between transition-transform duration-300 shrink-0 ${sizes[size]} ${className}`}
-      style={{ backgroundColor: bgColor, boxShadow: shadowStyle }}
+      className={`relative select-none border border-[#26231D]/30 rounded-l-[1px] rounded-r-[4px] flex flex-col justify-between transition-transform duration-300 shrink-0 ${sizes[size]} ${shadowClass} ${className}`}
+      style={{ backgroundColor: bgColor }}
     >
-      <div className="absolute left-2 top-0 bottom-0 w-[1px] bg-[#0F1C2E]/15 pointer-events-none" />
-      <div className={size === 'xs' || size === 'sm' ? 'pl-1' : 'pl-2'}>
+      <div className={spine} />
+      <div className={size === 'xs' || size === 'sm' ? 'pl-1' : 'pl-2.5'}>
         <div
-          className={`font-bold tracking-tight text-[#0F1C2E] leading-[1.05] ${titleSizes[size]}`}
+          className={`font-serif font-semibold tracking-[-0.01em] text-[#26231D] leading-[1.08] ${titleSizes[size]}`}
         >
           {(titleLines || []).map((line, i) => (
             <div key={i}>{line}</div>
@@ -78,10 +81,10 @@ export default function BookCover({
       </div>
 
       {size !== 'xs' && (
-        <div className={size === 'sm' ? 'pl-1 space-y-1' : 'pl-2 space-y-2.5'}>
-          <div className="h-[1.5px] w-full bg-[#0F1C2E]/75" />
+        <div className={size === 'sm' ? 'pl-1 space-y-1' : 'pl-2.5 space-y-2'}>
+          <div className="h-px w-full bg-[#26231D]/50" />
           <div
-            className={`uppercase font-semibold tracking-[0.06em] text-[#0F1C2E] truncate ${authorSizes[size]}`}
+            className={`uppercase font-medium tracking-[0.12em] text-[#26231D]/80 truncate ${authorSizes[size]}`}
           >
             {author}
           </div>

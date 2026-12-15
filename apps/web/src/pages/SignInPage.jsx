@@ -4,7 +4,7 @@ import { useStore } from '../context/StoreContext.jsx';
 import BookCover from '../components/BookCover.jsx';
 
 const INPUT_CLASS =
-  'w-full px-4 py-3 rounded-[10px] bg-white border-[1.5px] border-[#0F1C2E]/30 focus:border-[#1D4ED8] text-[14px] outline-none';
+  'w-full px-4 py-3 rounded-[4px] bg-[#FCFAF5] border border-[#26231D]/20 focus:border-[#2F4A3C] text-[14px] outline-none transition-colors';
 
 function friendlyError(error) {
   if (error instanceof TypeError) {
@@ -47,17 +47,15 @@ export default function SignInPage() {
   };
 
   return (
-    <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-12 md:py-16">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-        <div className="lg:col-span-5 space-y-6">
+    <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-14 md:py-20">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+        <div className="lg:col-span-5 space-y-7">
           <div>
-            <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#1D4ED8] mb-2">
-              YOUR NEXT CHAPTER STARTS HERE
-            </div>
-            <h1 className="text-[38px] sm:text-[44px] font-extrabold tracking-[-0.03em] leading-[1.05]">
+            <div className="eyebrow text-[#2F4A3C] mb-3">Your next chapter starts here</div>
+            <h1 className="font-serif text-[40px] sm:text-[48px] font-semibold tracking-[-0.02em] leading-[1.05]">
               {signInMode === 'signin' ? 'Good to have you back.' : 'Create your shelf.'}
             </h1>
-            <p className="text-[15px] text-[#475569] mt-3 leading-[1.6]">
+            <p className="reading-text text-[17px] text-[#5A5347] mt-4 leading-[1.65]">
               Your shelves, your notes, your next great read. All right where you left them.
             </p>
           </div>
@@ -65,20 +63,22 @@ export default function SignInPage() {
           <button
             type="button"
             onClick={() => showToast('Google sign-in is not configured yet — please use email.')}
-            className="w-full py-3 rounded-full bg-white border-[1.5px] border-[#0F1C2E] text-[14px] font-semibold hover:bg-[#E6ECF3] transition-colors cursor-pointer"
+            className="w-full py-3 rounded-[3px] bg-[#FCFAF5] border border-[#26231D]/20 text-[13px] font-medium hover:border-[#2F4A3C] transition-colors cursor-pointer"
           >
             Continue with Google
           </button>
 
-          <div className="flex items-center gap-3 text-[12px] text-[#64748B]">
-            <div className="flex-1 h-[1px] bg-[#DCE3EC]" />
+          <div className="flex items-center gap-3 text-[11.5px] text-[#8A8072]">
+            <div className="flex-1 h-px bg-[#DBD1BF]" />
             <span>or sign in with your email</span>
-            <div className="flex-1 h-[1px] bg-[#DCE3EC]" />
+            <div className="flex-1 h-px bg-[#DBD1BF]" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-[12px] font-semibold mb-1.5">Email address</label>
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5A5347] mb-1.5">
+                Email address
+              </label>
               <input
                 type="email"
                 required
@@ -89,7 +89,9 @@ export default function SignInPage() {
               />
             </div>
             <div>
-              <label className="block text-[12px] font-semibold mb-1.5">Password</label>
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5A5347] mb-1.5">
+                Password
+              </label>
               <input
                 type="password"
                 required
@@ -106,7 +108,7 @@ export default function SignInPage() {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="accent-[#1D4ED8]"
+                  className="accent-[#2F4A3C]"
                 />
                 <span>Remember me</span>
               </label>
@@ -115,14 +117,14 @@ export default function SignInPage() {
                 onClick={() =>
                   showToast('Password reset is not wired up yet — please contact support.')
                 }
-                className="text-[#1D4ED8] font-medium hover:underline cursor-pointer"
+                className="text-[#2F4A3C] font-medium hover:underline cursor-pointer"
               >
                 Forgot password?
               </button>
             </div>
 
             {error && (
-              <p className="text-[13px] text-red-600 bg-red-50 border border-red-200 rounded-[10px] px-4 py-3">
+              <p className="text-[13px] text-[#9B3B30] bg-[#F6E3DC] border border-[#C98B7B]/50 rounded-[4px] px-4 py-3">
                 {error}
               </p>
             )}
@@ -130,8 +132,7 @@ export default function SignInPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3.5 rounded-full bg-[#1D4ED8] text-white text-[14px] font-semibold border-[1.5px] border-[#0F1C2E] inline-flex items-center justify-center gap-2 hover:-translate-y-0.5 transition-transform cursor-pointer disabled:opacity-60"
-              style={{ boxShadow: '3px 4px 0px #0F1C2E' }}
+              className="w-full py-3.5 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12.5px] font-semibold uppercase tracking-[0.08em] inline-flex items-center justify-center gap-2 hover:bg-[#243A2E] transition-colors cursor-pointer disabled:opacity-60"
             >
               <span>
                 {submitting
@@ -144,7 +145,7 @@ export default function SignInPage() {
             </button>
           </form>
 
-          <p className="text-[13px] text-center text-[#475569]">
+          <p className="text-[13px] text-center text-[#5A5347]">
             {signInMode === 'signin' ? 'New to Ketaby?' : 'Already have a shelf?'}{' '}
             <button
               type="button"
@@ -152,7 +153,7 @@ export default function SignInPage() {
                 setError('');
                 setSignInMode((m) => (m === 'signin' ? 'signup' : 'signin'));
               }}
-              className="text-[#1D4ED8] font-semibold hover:underline cursor-pointer"
+              className="text-[#2F4A3C] font-semibold hover:underline cursor-pointer"
             >
               {signInMode === 'signin' ? 'Create an account' : 'Sign in'}
             </button>
@@ -160,12 +161,14 @@ export default function SignInPage() {
         </div>
 
         <div className="lg:col-span-7">
-          <div className="bg-[#C9D9EE] rounded-[28px] p-8 sm:p-12 flex flex-col justify-between min-h-[540px] relative overflow-hidden">
-            <div>
-              <h2 className="text-[32px] sm:text-[38px] font-extrabold tracking-[-0.025em] leading-[1.08] text-[#0F1C2E] max-w-[340px]">
+          <div className="bg-[#D5DED2] rounded-[6px] border border-[#2F4A3C]/10 p-8 sm:p-12 flex flex-col justify-between min-h-[540px] relative overflow-hidden">
+            <div className="absolute inset-4 rounded-[3px] border border-[#2F4A3C]/10 pointer-events-none" />
+            <div className="relative">
+              <div className="eyebrow text-[#2F4A3C]/70 mb-3">A place for your reading life</div>
+              <h2 className="font-serif text-[34px] sm:text-[40px] font-semibold tracking-[-0.02em] leading-[1.08] text-[#26231D] max-w-[340px]">
                 A shelf that feels like you.
               </h2>
-              <p className="text-[14px] text-[#1E293B] mt-2">
+              <p className="reading-text text-[16px] text-[#3D372E] mt-2.5">
                 Thoughtfully human. Intelligently matched.
               </p>
             </div>
@@ -197,11 +200,9 @@ export default function SignInPage() {
               </div>
             )}
 
-            <div className="space-y-3">
-              <div className="text-[10px] font-bold tracking-[0.08em] uppercase">
-                GOOD BOOKS. BETTER CONNECTIONS.
-              </div>
-              <p className="text-[13.5px] text-[#1E293B]">
+            <div className="relative space-y-2">
+              <div className="eyebrow text-[#2F4A3C]/70">Good books. Better connections.</div>
+              <p className="reading-text text-[16px] text-[#3D372E]">
                 Save your favorites. Find your people. Let a good book surprise you.
               </p>
             </div>

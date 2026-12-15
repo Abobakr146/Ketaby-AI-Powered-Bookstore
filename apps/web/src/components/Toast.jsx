@@ -6,10 +6,9 @@ export default function Toast() {
   if (!toastMsg) return null;
   return (
     <div
-      className="fixed bottom-6 right-6 z-50 bg-[#0B1626] text-[#F5C451] px-5 py-3 rounded-full border-[1.5px] border-[#0F1C2E] text-[13px] font-bold flex items-center gap-2"
-      style={{ boxShadow: '3px 4px 0px #0F1C2E' }}
+      className="fixed bottom-6 right-6 z-50 bg-[#1E2922] text-[#F5F0E6] px-5 py-3 rounded-[4px] border border-[#D8BD8A]/30 text-[13px] font-medium flex items-center gap-2.5 shadow-soft"
     >
-      <Check className="w-4 h-4" />
+      <Check className="w-4 h-4 text-[#D8BD8A]" />
       <span>{toastMsg}</span>
     </div>
   );

@@ -1,3 +1,53 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  html {
+    @apply scroll-smooth;
+  }
+
+  body {
+    @apply bg-paper text-ink antialiased;
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  blockquote {
+    font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  ::selection {
+    background: #d8bd8a;
+    color: #26231d;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    outline-color: #2f4a3c;
+  }
+
+  :focus-visible {
+    outline: 2px solid #2f4a3c;
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.16em];
+  }
+
+  .reading-text {
+    font-family: 'Newsreader', Georgia, serif;
+  }
+}

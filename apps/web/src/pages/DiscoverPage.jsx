@@ -5,6 +5,8 @@ import { MOODS } from '../data/content.js';
 import { moodMatches } from '../lib/books.js';
 import BookCard from '../components/BookCard.jsx';
 
+const FILTER_LABEL = 'eyebrow text-[10px] text-[#2F4A3C] mb-2.5';
+
 export default function DiscoverPage() {
   const {
     page,
@@ -68,7 +70,7 @@ export default function DiscoverPage() {
       })
       .sort((a, b) => {
         if (sortBy === 'price-asc') return (a.price ?? Infinity) - (b.price ?? Infinity);
-        if (sortBy === 'price-desc') return (b.price ?? -Infinity) - (a.price ?? -Infinity);
+        if (sortBy === 'price-desc') return (b.price ?? -Infinity) - (a.price ?? Infinity);
         if (sortBy === 'rating') return (b.rating ?? -1) - (a.rating ?? -1);
         return 0;
       });
@@ -99,18 +101,16 @@ export default function DiscoverPage() {
   };
 
   return (
-    <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-10 md:py-14 space-y-8">
+    <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-12 md:py-16 space-y-9">
       <div>
-        <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#1D4ED8] mb-2">
-          A SHELF FOR EVERY KIND OF CURIOSITY
-        </div>
-        <h1 className="text-[36px] sm:text-[44px] font-extrabold tracking-[-0.03em] leading-[1.08]">
+        <div className="eyebrow text-[#2F4A3C] mb-3">A shelf for every kind of curiosity</div>
+        <h1 className="font-serif text-[38px] sm:text-[48px] font-semibold tracking-[-0.02em] leading-[1.06]">
           Good stories,
           <br />
           just a search away.
         </h1>
         {booksSource === 'offline' && !booksLoading && (
-          <p className="text-[12.5px] text-red-600 mt-2">
+          <p className="text-[12.5px] text-[#9B3B30] mt-3">
             Could not reach the Ketaby API — the catalogue is unavailable right now. Start the
             backend (apps/api on port 8000) and reload.
           </p>
@@ -122,10 +122,9 @@ export default function DiscoverPage() {
           services/api.js / resolvers. */}
       <form
         onSubmit={(e) => e.preventDefault()}
-        className="flex items-center bg-white border-[1.5px] border-[#0F1C2E] rounded-full p-1.5 pl-6"
-        style={{ boxShadow: '3px 4px 0px #0F1C2E' }}
+        className="flex items-center bg-[#FCFAF5] border border-[#26231D]/20 rounded-[4px] p-1.5 pl-5 focus-within:border-[#2F4A3C] transition-colors"
       >
-        <Search className="w-4 h-4 text-[#64748B] mr-3 shrink-0" />
+        <Search className="w-4 h-4 text-[#8A8072] mr-3 shrink-0" />
         <input
           type="text"
           value={searchQuery}
@@ -138,39 +137,32 @@ export default function DiscoverPage() {
         />
         <button
           type="submit"
-          className="px-6 py-2.5 rounded-full bg-[#1D4ED8] text-white text-[13.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          className="px-6 py-2.5 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12px] font-semibold uppercase tracking-[0.08em] inline-flex items-center gap-1.5 hover:bg-[#243A2E] transition-colors cursor-pointer"
         >
           <span>Search</span>
           <ArrowUpRight className="w-4 h-4" />
         </button>
       </form>
 
-      <div className="bg-[#F5C451] rounded-[16px] px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border border-[#0F1C2E]/10">
-        <div className="font-extrabold text-[14px]">✦ A little more thoughtful.</div>
-        <div className="text-[13px] text-[#0F1C2E]/80">
-          Stories and ideas for slowing down, looking closer, and finding a fresh perspective.
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <aside className="lg:col-span-3 space-y-6 bg-white/60 rounded-[18px] p-5 border border-[#DCE3EC]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-9 items-start">
+        <aside className="lg:col-span-3 space-y-6 bg-[#FCFAF5] rounded-[6px] p-6 border border-[#DBD1BF]">
           <div className="flex items-center justify-between">
-            <h2 className="text-[15px] font-extrabold">Refine your shelf</h2>
+            <h2 className="font-serif text-[19px] font-semibold">Refine your shelf</h2>
             <button
               type="button"
               onClick={clearAll}
-              className="text-[12px] text-[#1D4ED8] font-semibold hover:underline cursor-pointer"
+              className="text-[11.5px] text-[#2F4A3C] font-semibold hover:underline cursor-pointer"
             >
               Clear all
             </button>
           </div>
           {moodTitle && (
-            <div className="text-[12.5px] bg-[#E3ECF9] rounded-[10px] px-3 py-2">
-              Mood: <span className="font-bold">{moodTitle}</span>{' '}
+            <div className="text-[12.5px] bg-[#EDE5D6] rounded-[3px] px-3 py-2">
+              Mood: <span className="font-semibold">{moodTitle}</span>{' '}
               <button
                 type="button"
                 onClick={() => setDiscoverMoodId('')}
-                className="text-[#1D4ED8] font-semibold hover:underline cursor-pointer"
+                className="text-[#2F4A3C] font-semibold hover:underline cursor-pointer"
               >
                 clear
               </button>
@@ -178,17 +170,15 @@ export default function DiscoverPage() {
           )}
 
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#1D4ED8] mb-2">
-              GENRE
-            </div>
-            <div className="space-y-2 text-[13px]">
+            <div className={FILTER_LABEL}>Genre</div>
+            <div className="space-y-2.5 text-[13px]">
               {genres.map((g) => (
-                <label key={g} className="flex items-center gap-2 cursor-pointer">
+                <label key={g} className="flex items-center gap-2.5 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={selectedGenres.includes(g)}
                     onChange={() => toggleFilter(setSelectedGenres, g)}
-                    className="accent-[#1D4ED8]"
+                    className="accent-[#2F4A3C]"
                   />
                   <span>{g}</span>
                 </label>
@@ -196,18 +186,16 @@ export default function DiscoverPage() {
             </div>
           </div>
 
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#1D4ED8] mb-2">
-              LANGUAGE
-            </div>
-            <div className="space-y-2 text-[13px]">
+          <div className="pt-5 border-t border-[#DBD1BF]">
+            <div className={FILTER_LABEL}>Language</div>
+            <div className="space-y-2.5 text-[13px]">
               {languages.map((lang) => (
-                <label key={lang} className="flex items-center gap-2 cursor-pointer">
+                <label key={lang} className="flex items-center gap-2.5 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={selectedLanguages.includes(lang)}
                     onChange={() => toggleFilter(setSelectedLanguages, lang)}
-                    className="accent-[#1D4ED8]"
+                    className="accent-[#2F4A3C]"
                   />
                   <span>{lang}</span>
                 </label>
@@ -215,18 +203,16 @@ export default function DiscoverPage() {
             </div>
           </div>
 
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#1D4ED8] mb-2">
-              FORMAT
-            </div>
-            <div className="space-y-2 text-[13px]">
+          <div className="pt-5 border-t border-[#DBD1BF]">
+            <div className={FILTER_LABEL}>Format</div>
+            <div className="space-y-2.5 text-[13px]">
               {formats.map((fmt) => (
-                <label key={fmt} className="flex items-center gap-2 cursor-pointer">
+                <label key={fmt} className="flex items-center gap-2.5 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={selectedFormats.includes(fmt)}
                     onChange={() => toggleFilter(setSelectedFormats, fmt)}
-                    className="accent-[#1D4ED8]"
+                    className="accent-[#2F4A3C]"
                   />
                   <span>{fmt}</span>
                 </label>
@@ -234,22 +220,20 @@ export default function DiscoverPage() {
             </div>
           </div>
 
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#1D4ED8] mb-2">
-              READER RATING
-            </div>
-            <div className="space-y-2 text-[13px]">
+          <div className="pt-5 border-t border-[#DBD1BF]">
+            <div className={FILTER_LABEL}>Reader rating</div>
+            <div className="space-y-2.5 text-[13px]">
               {[
                 { label: '4 stars & above', val: 4 },
                 { label: '3 stars & above', val: 3 },
               ].map((r) => (
-                <label key={r.val} className="flex items-center gap-2 cursor-pointer">
+                <label key={r.val} className="flex items-center gap-2.5 cursor-pointer">
                   <input
                     type="radio"
                     name="rating"
                     checked={minRating === r.val}
                     onChange={() => setMinRating(r.val)}
-                    className="accent-[#1D4ED8]"
+                    className="accent-[#2F4A3C]"
                   />
                   <span>{r.label}</span>
                 </label>
@@ -260,7 +244,7 @@ export default function DiscoverPage() {
 
         <div className="lg:col-span-9 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-[14px] font-bold">
+            <div className="font-serif text-[17px] font-semibold">
               {booksLoading
                 ? 'Loading the shelves…'
                 : `${filteredBooks.length} thoughtful finds for “${
@@ -268,7 +252,7 @@ export default function DiscoverPage() {
                   }”`}
             </div>
             <div className="inline-flex items-center gap-2 text-[13px]">
-              <span className="text-[#64748B]">Sort:</span>
+              <span className="text-[#8A8072]">Sort:</span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
@@ -283,7 +267,7 @@ export default function DiscoverPage() {
           </div>
 
           {filteredBooks.length === 0 && !booksLoading ? (
-            <div className="bg-white rounded-[18px] border border-[#DCE3EC] p-10 text-center text-[14px] text-[#475569]">
+            <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-10 text-center reading-text text-[16px] text-[#5A5347]">
               {booksSource === 'offline'
                 ? 'The catalogue is unavailable — start the Ketaby API (apps/api) and reload.'
                 : 'No books match those filters yet.'}{' '}
@@ -291,26 +275,26 @@ export default function DiscoverPage() {
                 <button
                   type="button"
                   onClick={clearAll}
-                  className="text-[#1D4ED8] font-semibold hover:underline cursor-pointer"
+                  className="text-[#2F4A3C] font-semibold hover:underline cursor-pointer"
                 >
                   Clear all filters
                 </button>
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
               {filteredBooks.map((book) => (
                 <BookCard key={book.id} book={book} showRating />
               ))}
             </div>
           )}
 
-          <div className="bg-[#1D4ED8] text-white rounded-[20px] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="font-extrabold text-[18px]">Not quite your kind of book?</div>
+          <div className="bg-[#1E2922] text-[#F5F0E6] rounded-[6px] p-7 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="font-serif text-[21px] font-semibold">Not quite your kind of book?</div>
             <button
               type="button"
               onClick={() => navigateTo('concierge')}
-              className="inline-flex items-center gap-1.5 text-[13.5px] font-bold text-[#F5C451] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#D8BD8A] underline decoration-[#D8BD8A]/30 underline-offset-[6px] hover:decoration-[#D8BD8A] cursor-pointer"
             >
               <span>Tell your AI concierge what you&apos;re in the mood for.</span>
               <ArrowUpRight className="w-4 h-4" />

@@ -5,12 +5,12 @@
 import { MOODS } from '../data/content.js';
 
 const PALETTES = [
-  { cardBg: '#E3ECF9', coverBg: '#D97706' },
-  { cardBg: '#E6ECF3', coverBg: '#A9C3E8' },
-  { cardBg: '#E1EAF8', coverBg: '#F5C451' },
-  { cardBg: '#F2E7D5', coverBg: '#BBD3F0' },
-  { cardBg: '#C9D9EE', coverBg: '#F5C451' },
-  { cardBg: '#F5C451', coverBg: '#E8A06C' },
+  { cardBg: '#E7E0D1', coverBg: '#B98375' },
+  { cardBg: '#DCE3DA', coverBg: '#9FB3A4' },
+  { cardBg: '#EADFCB', coverBg: '#D8BD8A' },
+  { cardBg: '#E4D9CC', coverBg: '#C58F6B' },
+  { cardBg: '#D5DED2', coverBg: '#C6B18B' },
+  { cardBg: '#E9E1D4', coverBg: '#A9B9C4' },
 ];
 
 const FORMAT_LABELS = {

@@ -1,5 +1,5 @@
-// Ketaby brand mark: acid-lime badge with a purple open book (and lime spine),
-// matching the storefront palette (#F5C451, #1D4ED8, #0F1C2E).
+// Ketaby brand mark: a deep-forest bookplate with an open book in paper white
+// and a brass detail, matching the storefront palette (#2F4A3C, #F5F0E6, #D8BD8A).
 export default function Logo({ className = 'w-9 h-9' }) {
   return (
     <svg
@@ -13,25 +13,25 @@ export default function Logo({ className = 'w-9 h-9' }) {
         y="3"
         width="34"
         height="34"
-        rx="10"
-        fill="#F5C451"
-        stroke="#0F1C2E"
-        strokeWidth="2"
+        rx="5"
+        fill="#2F4A3C"
+        stroke="#26231D"
+        strokeWidth="1.5"
       />
       <path
         d="M11 13.5c3-.9 6-.4 9 1.4 3-1.8 6-2.3 9-1.4v12.8c-3-.9-6-.4-9 1.4-3-1.8-6-2.3-9-1.4V13.5Z"
-        fill="#1D4ED8"
-        stroke="#0F1C2E"
-        strokeWidth="1.8"
+        fill="#F5F0E6"
+        stroke="#26231D"
+        strokeWidth="1.4"
         strokeLinejoin="round"
       />
       <path
         d="M20 15v12.2"
-        stroke="#F5C451"
-        strokeWidth="1.6"
+        stroke="#2F4A3C"
+        strokeWidth="1.4"
         strokeLinecap="round"
       />
-      <circle cx="30.5" cy="9.5" r="2" fill="#D97706" stroke="#0F1C2E" strokeWidth="1.2" />
+      <circle cx="30.5" cy="9.5" r="1.8" fill="#D8BD8A" stroke="#26231D" strokeWidth="1" />
     </svg>
   );
 }

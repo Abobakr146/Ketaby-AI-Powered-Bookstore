@@ -23,42 +23,40 @@ export default function BagPage() {
   const visibleItems = bag.filter((item) => booksById[item.id]);
 
   return (
-    <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-10 md:py-14 space-y-8">
+    <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-12 md:py-16 space-y-9">
       <div>
-        <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#1D4ED8] mb-2">
-          GOOD CHOICES, ALL TOGETHER
-        </div>
-        <h1 className="text-[36px] sm:text-[42px] font-extrabold tracking-[-0.03em]">
+        <div className="eyebrow text-[#2F4A3C] mb-3">Good choices, all together</div>
+        <h1 className="font-serif text-[38px] sm:text-[46px] font-semibold tracking-[-0.02em]">
           Your next chapter, in the bag.
         </h1>
-        <p className="text-[14.5px] text-[#475569] mt-1">
+        <p className="reading-text text-[17px] text-[#5A5347] mt-2">
           {totals.count} {totals.count === 1 ? 'book' : 'books'}. A little something to look
           forward to.
         </p>
       </div>
 
       {visibleItems.length === 0 ? (
-        <div className="bg-white rounded-[24px] border border-[#DCE3EC] p-14 text-center space-y-4">
-          <BookOpen className="w-10 h-10 mx-auto text-[#1D4ED8]" />
-          <h2 className="text-[22px] font-extrabold">Your bag is empty</h2>
-          <p className="text-[14px] text-[#475569]">
+        <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-14 text-center space-y-4">
+          <BookOpen className="w-9 h-9 mx-auto text-[#2F4A3C] stroke-[1.4]" />
+          <h2 className="font-serif text-[26px] font-semibold">Your bag is empty</h2>
+          <p className="reading-text text-[16px] text-[#5A5347]">
             Explore our curated shelves to find your next read.
           </p>
           <button
             type="button"
             onClick={() => navigateTo('discover')}
-            className="px-6 py-3 rounded-full bg-[#1D4ED8] text-white text-[14px] font-semibold border-[1.5px] border-[#0F1C2E] cursor-pointer"
+            className="px-6 py-3 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12.5px] font-semibold uppercase tracking-[0.08em] hover:bg-[#243A2E] transition-colors cursor-pointer"
           >
             Explore the shelves
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-9 items-start">
           <div className="lg:col-span-8 space-y-5">
             {totals.subtotal >= 40 && (
-              <div className="bg-[#F5C451] rounded-[16px] p-5 border border-[#0F1C2E]/10">
-                <div className="font-extrabold text-[15px]">A good read. Free delivery.</div>
-                <div className="text-[13px] text-[#0F1C2E]/80">
+              <div className="bg-[#D5DED2] rounded-[4px] p-5 border border-[#2F4A3C]/15 border-l-2 border-l-[#2F4A3C]">
+                <div className="font-serif text-[17px] font-semibold">A good read. Free delivery.</div>
+                <div className="text-[13px] text-[#3D372E] mt-0.5">
                   Your order qualifies for free standard shipping.
                 </div>
               </div>
@@ -70,9 +68,9 @@ export default function BagPage() {
                 return (
                   <div
                     key={book.id}
-                    className="bg-white rounded-[18px] border border-[#DCE3EC] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
+                    className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
                   >
-                    <div className="flex items-start gap-4">
+                    <div className="flex items-start gap-5">
                       <div
                         onClick={() => navigateTo('book', book.id)}
                         className="cursor-pointer"
@@ -88,20 +86,22 @@ export default function BagPage() {
                       <div className="space-y-1.5">
                         <h3
                           onClick={() => navigateTo('book', book.id)}
-                          className="font-extrabold text-[16px] hover:text-[#1D4ED8] cursor-pointer"
+                          className="font-serif font-semibold text-[18px] hover:text-[#2F4A3C] cursor-pointer transition-colors"
                         >
                           {book.title}
                         </h3>
-                        <div className="text-[12.5px] text-[#64748B]">
+                        <div className="text-[12.5px] text-[#8A8072]">
                           {book.author} · {book.format} · {book.language}
                         </div>
-                        <div className="text-[11.5px] font-semibold text-emerald-700">In stock</div>
-                        <div className="flex items-center gap-4 pt-1">
-                          <div className="inline-flex items-center border border-[#DCE3EC] rounded-full px-2 py-0.5 text-[13px]">
+                        <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#3F6650]">
+                          In stock
+                        </div>
+                        <div className="flex items-center gap-4 pt-1.5">
+                          <div className="inline-flex items-center border border-[#26231D]/15 rounded-[3px] px-1.5 py-0.5 text-[13px] bg-[#F5F0E6]">
                             <button
                               type="button"
                               onClick={() => updateBagQty(book.id, -1)}
-                              className="p-1 cursor-pointer"
+                              className="p-1.5 cursor-pointer hover:text-[#2F4A3C]"
                             >
                               <Minus className="w-3 h-3" />
                             </button>
@@ -109,7 +109,7 @@ export default function BagPage() {
                             <button
                               type="button"
                               onClick={() => updateBagQty(book.id, 1)}
-                              className="p-1 cursor-pointer"
+                              className="p-1.5 cursor-pointer hover:text-[#2F4A3C]"
                             >
                               <Plus className="w-3 h-3" />
                             </button>
@@ -120,14 +120,14 @@ export default function BagPage() {
                               toggleWishlist(book.id, e);
                               removeFromBag(book.id);
                             }}
-                            className="text-[12px] text-[#64748B] hover:text-[#0F1C2E] cursor-pointer"
+                            className="text-[12px] text-[#8A8072] hover:text-[#26231D] cursor-pointer transition-colors"
                           >
                             Save for later
                           </button>
                           <button
                             type="button"
                             onClick={() => removeFromBag(book.id)}
-                            className="text-[12px] text-[#64748B] hover:text-red-600 cursor-pointer"
+                            className="text-[12px] text-[#8A8072] hover:text-[#9B3B30] cursor-pointer transition-colors"
                           >
                             Remove
                           </button>
@@ -135,7 +135,7 @@ export default function BagPage() {
                       </div>
                     </div>
 
-                    <div className="text-[18px] font-extrabold self-end sm:self-center">
+                    <div className="font-serif text-[20px] font-semibold self-end sm:self-center">
                       {formatPrice((book.price || 0) * item.qty)}
                     </div>
                   </div>
@@ -146,44 +146,44 @@ export default function BagPage() {
             <button
               type="button"
               onClick={() => navigateTo('discover')}
-              className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.07em] text-[#2F4A3C] underline decoration-[#2F4A3C]/30 underline-offset-[5px] hover:decoration-[#2F4A3C] cursor-pointer"
             >
               <span>Keep exploring the shelves</span>
             </button>
 
-            <div className="bg-white rounded-[16px] border border-[#DCE3EC] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="font-bold text-[14.5px]">A book is a lovely way to say something.</div>
-              <label className="inline-flex items-center gap-2 text-[12.5px] text-[#475569] cursor-pointer">
+            <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="font-serif text-[17px] font-semibold">A book is a lovely way to say something.</div>
+              <label className="inline-flex items-center gap-2 text-[12.5px] text-[#5A5347] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={isGiftOrder}
                   onChange={(e) => setIsGiftOrder(e.target.checked)}
-                  className="accent-[#1D4ED8]"
+                  className="accent-[#2F4A3C]"
                 />
                 <span>This order is a gift · Add a note at checkout</span>
               </label>
             </div>
           </div>
 
-          <div className="lg:col-span-4 bg-[#E3ECF9] rounded-[22px] p-6 sm:p-7 space-y-5 border border-[#0F1C2E]/10">
-            <h2 className="text-[20px] font-extrabold">The happy total.</h2>
+          <div className="lg:col-span-4 bg-[#EDE5D6] rounded-[6px] p-7 space-y-5 border border-[#DBD1BF]">
+            <h2 className="font-serif text-[23px] font-semibold">The happy total.</h2>
             <div className="space-y-2.5 text-[14px]">
               <div className="flex justify-between">
-                <span className="text-[#475569]">Subtotal ({totals.count} books)</span>
-                <span className="font-bold">{formatPrice(totals.subtotal)}</span>
+                <span className="text-[#5A5347]">Subtotal ({totals.count} books)</span>
+                <span className="font-semibold">{formatPrice(totals.subtotal)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#475569]">Standard delivery</span>
-                <span className="font-bold text-emerald-700">Free</span>
+                <span className="text-[#5A5347]">Standard delivery</span>
+                <span className="font-semibold text-[#3F6650]">Free</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#475569]">Estimated tax</span>
-                <span className="font-bold">{formatPrice(totals.estimatedTax)}</span>
+                <span className="text-[#5A5347]">Estimated tax</span>
+                <span className="font-semibold">{formatPrice(totals.estimatedTax)}</span>
               </div>
               {promoApplied && (
-                <div className="flex justify-between text-[#1D4ED8]">
+                <div className="flex justify-between text-[#2F4A3C]">
                   <span>Promo (FOLIO10)</span>
-                  <span className="font-bold">-{formatPrice(totals.discount)}</span>
+                  <span className="font-semibold">-{formatPrice(totals.discount)}</span>
                 </div>
               )}
             </div>
@@ -196,7 +196,7 @@ export default function BagPage() {
                   showToast('10% reader discount applied');
                 }
               }}
-              className="flex items-center bg-white rounded-full border border-[#0F1C2E]/20 px-4 py-2"
+              className="flex items-center bg-[#FCFAF5] rounded-[3px] border border-[#26231D]/20 px-4 py-2.5 focus-within:border-[#2F4A3C] transition-colors"
             >
               <input
                 type="text"
@@ -207,27 +207,26 @@ export default function BagPage() {
               />
               <button
                 type="submit"
-                className="text-[12.5px] font-bold text-[#1D4ED8] cursor-pointer"
+                className="text-[11.5px] font-semibold uppercase tracking-[0.07em] text-[#2F4A3C] cursor-pointer"
               >
                 Apply
               </button>
             </form>
 
-            <div className="pt-3 border-t border-[#0F1C2E]/15 flex justify-between items-baseline">
-              <span className="text-[16px] font-extrabold">Total</span>
-              <span className="text-[22px] font-extrabold">{formatPrice(totals.grandTotal)}</span>
+            <div className="pt-4 border-t border-[#26231D]/15 flex justify-between items-baseline">
+              <span className="font-serif text-[19px] font-semibold">Total</span>
+              <span className="font-serif text-[25px] font-semibold">{formatPrice(totals.grandTotal)}</span>
             </div>
 
             <button
               type="button"
               onClick={() => navigateTo('checkout')}
-              className="w-full py-3.5 rounded-full bg-[#1D4ED8] text-white text-[14px] font-semibold border-[1.5px] border-[#0F1C2E] inline-flex items-center justify-center gap-2 hover:-translate-y-0.5 transition-transform cursor-pointer"
-              style={{ boxShadow: '3px 4px 0px #0F1C2E' }}
+              className="w-full py-3.5 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12.5px] font-semibold uppercase tracking-[0.08em] inline-flex items-center justify-center gap-2 hover:bg-[#243A2E] transition-colors cursor-pointer"
             >
               Continue to checkout
             </button>
 
-            <div className="text-[11px] text-center text-[#475569] space-y-0.5">
+            <div className="text-[11px] text-center text-[#8A8072] space-y-1">
               <div>Secure checkout · Easy returns</div>
               <div>Every order supports independent discovery</div>
             </div>

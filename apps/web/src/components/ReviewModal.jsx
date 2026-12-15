@@ -7,22 +7,21 @@ export default function ReviewModal({ open, onClose, onSubmit }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#1E2922]/55 backdrop-blur-[2px] flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="bg-[#F3F5F8] border-[1.5px] border-[#0F1C2E] rounded-[20px] max-w-[440px] w-full p-6 space-y-4 relative"
-        style={{ boxShadow: '5px 6px 0px #0F1C2E' }}
+        className="bg-[#FCFAF5] border border-[#DBD1BF] rounded-[6px] max-w-[460px] w-full p-7 space-y-5 relative shadow-soft"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 w-8 h-8 rounded-full border border-[#0F1C2E] bg-white flex items-center justify-center cursor-pointer"
+          className="absolute top-5 right-5 w-8 h-8 rounded-[3px] border border-[#26231D]/20 flex items-center justify-center hover:border-[#2F4A3C] transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
-        <h3 className="text-[20px] font-extrabold">Add your reading note</h3>
+        <h3 className="font-serif text-[24px] font-semibold">Add your reading note</h3>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -32,7 +31,7 @@ export default function ReviewModal({ open, onClose, onSubmit }) {
             setNewReviewText('');
             onClose();
           }}
-          className="space-y-3"
+          className="space-y-4"
         >
           <textarea
             rows={4}
@@ -40,11 +39,11 @@ export default function ReviewModal({ open, onClose, onSubmit }) {
             value={newReviewText}
             onChange={(e) => setNewReviewText(e.target.value)}
             placeholder="Share what stayed with you..."
-            className="w-full p-3 rounded-[12px] bg-white border border-[#0F1C2E]/25 text-[14px] outline-none"
+            className="reading-text w-full p-3.5 rounded-[4px] bg-[#FCFAF5] border border-[#26231D]/20 text-[16px] outline-none focus:border-[#2F4A3C]"
           />
           <button
             type="submit"
-            className="w-full py-2.5 rounded-full bg-[#1D4ED8] text-white text-[14px] font-semibold border-[1.5px] border-[#0F1C2E] cursor-pointer"
+            className="w-full py-3 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[13px] font-semibold uppercase tracking-[0.08em] hover:bg-[#243A2E] transition-colors cursor-pointer"
           >
             Post review
           </button>

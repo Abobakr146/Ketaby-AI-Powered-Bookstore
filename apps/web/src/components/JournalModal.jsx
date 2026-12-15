@@ -7,25 +7,26 @@ export default function JournalModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#1E2922]/60 backdrop-blur-[2px] flex items-center justify-center p-4"
       onClick={() => setJournalOpen(false)}
     >
       <div
-        className="bg-[#0B1626] text-white border-[1.5px] border-[#F5C451] rounded-[24px] max-w-[560px] w-full p-7 sm:p-9 space-y-4 relative"
+        className="bg-[#1E2922] text-[#F5F0E6] border border-[#D8BD8A]/35 rounded-[6px] max-w-[580px] w-full p-8 sm:p-10 space-y-5 relative shadow-soft"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={() => setJournalOpen(false)}
-          className="absolute top-5 right-5 w-8 h-8 rounded-full border border-white/25 flex items-center justify-center cursor-pointer"
+          className="absolute top-5 right-5 w-8 h-8 rounded-[3px] border border-[#F5F0E6]/20 flex items-center justify-center hover:border-[#D8BD8A] transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
-        <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#F5C451]">
-          {journal.issueLabel}
-        </div>
-        <h3 className="text-[28px] font-extrabold leading-tight">{journal.headline}</h3>
-        <p className="text-[14.5px] leading-[1.7] text-[#CBD5E1]">{journal.body}</p>
+        <div className="eyebrow text-[#D8BD8A]">{journal.issueLabel}</div>
+        <h3 className="font-serif text-[30px] sm:text-[34px] font-semibold leading-[1.12] pr-8">
+          {journal.headline}
+        </h3>
+        <div className="w-12 h-px bg-[#D8BD8A]/60" />
+        <p className="reading-text text-[17px] leading-[1.75] text-[#F5F0E6]/75">{journal.body}</p>
       </div>
     </div>
   );

@@ -18,13 +18,7 @@ export default function App() {
   const { page } = useStore();
 
   return (
-    <div
-      className="min-h-screen bg-[#F3F5F8] text-[#0F1C2E] antialiased selection:bg-[#F5C451] selection:text-[#0F1C2E] flex flex-col"
-      style={{
-        fontFamily:
-          "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-      }}
-    >
+    <div className="min-h-screen bg-[#F5F0E6] text-[#26231D] antialiased selection:bg-[#D8BD8A] selection:text-[#26231D] flex flex-col">
       <Toast />
       <Header />
       <main className="flex-1">
