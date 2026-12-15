@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { DEFAULT_JOURNAL, DEMO_BOOKS } from '../data/demoBooks.js';
+import { DEFAULT_JOURNAL } from '../data/content.js';
 import {
   bagTotals,
   isUuid,
@@ -58,12 +58,13 @@ function writeStored(key, value) {
 export function StoreProvider({ children }) {
   // Page routing state: 'home' | 'discover' | 'book' | 'signin' | 'shelf' | 'bag' | 'checkout' | 'concierge'
   const [page, setPage] = useState('home');
-  const [activeBookId, setActiveBookId] = useState(DEMO_BOOKS[0].id);
+  const [activeBookId, setActiveBookId] = useState(null);
 
-  // Catalogue: live GraphQL books when the API is reachable and non-empty,
-  // otherwise the bundled demo books (flagged via booksSource).
-  const [books, setBooks] = useState(DEMO_BOOKS);
-  const [booksSource, setBooksSource] = useState('demo');
+  // Catalogue: loaded from the GraphQL API (apps/api). No bundled fake books
+  // — if the API is unreachable the shelves stay empty and the UI says so.
+  // booksSource: 'loading' | 'api' | 'offline'
+  const [books, setBooks] = useState([]);
+  const [booksSource, setBooksSource] = useState('loading');
   const [booksLoading, setBooksLoading] = useState(true);
 
   // Auth (Django session cookie is the source of truth; localStorage is a
@@ -108,12 +109,14 @@ export function StoreProvider({ children }) {
     (async () => {
       try {
         const apiBooks = await api.fetchBooks(100);
-        if (!cancelled && apiBooks.length > 0) {
+        if (!cancelled) {
           setBooks(apiBooks.map(normalizeBook));
           setBooksSource('api');
         }
       } catch {
-        // API unreachable: keep the demo catalogue (booksSource stays 'demo').
+        // API unreachable: leave the catalogue empty; the UI shows an error
+        // notice instead of placeholder books.
+        if (!cancelled) setBooksSource('offline');
       } finally {
         if (!cancelled) setBooksLoading(false);
       }
@@ -266,6 +269,20 @@ export function StoreProvider({ children }) {
     for (const book of books) map[book.id] = book;
     return map;
   }, [books]);
+
+  // Drop stale bag/wishlist entries that don't exist in the loaded catalogue
+  // (e.g. placeholder book ids left in localStorage before they were removed).
+  useEffect(() => {
+    if (books.length === 0) return;
+    setWishlist((prev) => {
+      const next = prev.filter((id) => booksById[id]);
+      return next.length === prev.length ? prev : next;
+    });
+    setBag((prev) => {
+      const next = prev.filter((item) => booksById[item.id]);
+      return next.length === prev.length ? prev : next;
+    });
+  }, [books, booksById]);
 
   const activeBook = booksById[activeBookId] || books[0];
   const totals = useMemo(

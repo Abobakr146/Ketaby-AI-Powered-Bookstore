@@ -9,7 +9,7 @@ export default function BookCover({
   className = '',
 }) {
   // If an image cover fails to load (or no URL is known), fall back to the
-  // generated text cover so demo books and offline images still look right.
+  // generated text cover so books without a cover and offline images still look right.
   const [failedUrl, setFailedUrl] = useState(null);
   const showImage = Boolean(coverUrl) && failedUrl !== coverUrl;
 

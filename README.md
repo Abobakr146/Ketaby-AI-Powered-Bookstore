@@ -16,7 +16,7 @@ frontend. This repository is organized as a monorepo:
 │       └── src/
 │           ├── components/ # Header, Footer, BookCard, BookCover, ConciergeChat, ...
 │           ├── context/    # StoreContext (books, bag, wishlist, auth, chat)
-│           ├── data/       # Bundled demo catalogue (offline fallback)
+│           ├── data/       # Static UI content (mood shelves, journal fallback)
 │           ├── lib/        # GraphQL -> UI book normalization, pricing, moods
 │           ├── pages/      # Home, Discover, Book, Bag, Checkout, SignIn, Shelf, Concierge
 │           └── services/   # api.js (GraphQL/auth client), recommend.js (concierge)
@@ -57,8 +57,8 @@ python3 -m venv .venv && source .venv/bin/activate   # from repo root or apps/ap
 pip install -r apps/api/requirements.txt
 cd apps/api
 python manage.py migrate
-python manage.py seed_demo_books          # 6 demo books (same titles as the web fallback)
-python manage.py import_books_from_csv    # +10 books from the Supabase CSV export in data/
+python manage.py seed_journal             # journal Issue 01 article
+python manage.py import_books_from_csv    # 10 books from the Supabase CSV export in data/
 # ...or import the same 10 live from Supabase (see next section)
 python manage.py runserver 127.0.0.1:8000
 ```
@@ -67,8 +67,8 @@ Without `DATABASE_URL` the API uses SQLite (`apps/api/db.sqlite3`). Set
 `DATABASE_URL` in `apps/api/.env` to use Postgres (Docker above, or
 Supabase) instead. `DJANGO_SECRET_KEY` is required outside dev
 (`config/settings/dev.py` — the default used by `manage.py` — provides an
-insecure dev fallback). Verified setup: Docker Postgres with the 6 demo +
-10 Supabase-imported books (16 published), API on `:8000`.
+insecure dev fallback). Verified setup: Docker Postgres with the 10
+Supabase-imported books, API on `:8000`.
 
 ### Import books from Supabase
 
@@ -105,7 +105,7 @@ publisher's public cover service by ISBN (Springer:
 `media.springernature.com/w306/springer-static/cover/book/<isbn>.jpg`),
 storing the original in `meta_data.source_cover_url`. The storefront
 renders the real cover image when `coverUrl` is present and falls back to
-its generated text cover for books without one (the 6 demo titles).
+its generated text cover for books without one.
 
 > ⚠️ A live import needs the real Supabase database password (Supabase
 > dashboard → Project Settings → Database). Until then,
@@ -127,12 +127,12 @@ Or from the repo root: `npm run dev:web` / `npm run build:web` / `npm run dev:ap
 ## How frontend and backend are linked
 
 - **Catalogue (real):** `StoreContext` loads books from the GraphQL
-  `books` query (`apps/api` `/graphql/`, CORS + CSRF token flow in
-  `src/services/api.js`) and normalizes them in `src/lib/books.js`. If the
-  API is unreachable/empty, the bundled demo catalogue (`src/data/`) is
-  used and the Discover page says so. Book detail, search/filter/sort,
-  ratings (annotated review aggregates, falling back to import metadata)
-  all work off whichever catalogue is loaded. Server-side
+  `books` query (`apps/api` `/graphql/`, proxied by Vite / CSRF token flow
+  in `src/services/api.js`) and normalizes them in `src/lib/books.js`.
+  There is no bundled placeholder catalogue: if the API is unreachable the
+  shelves stay empty and the UI shows an error notice. Book detail,
+  search/filter/sort, ratings (annotated review aggregates, falling back to
+  import metadata) all work off the loaded catalogue. Server-side
   `books(search:, category_slug:, language_code:, format:, min_rating:, sort:)`
   is also implemented.
 - **Auth (real):** `/api/auth/register|signin|signout|me/` (Django session
@@ -141,10 +141,10 @@ Or from the repo root: `npm run dev:web` / `npm run build:web` / `npm run dev:ap
 - **Reviews (real):** `bookReviews` query + `createReview` mutation
   (sign-in required to publish; signed-out notes stay on the device).
 - **Bag/wishlist:** guest state persisted in `localStorage`.
-- **Checkout (real for API books):** `createOrder` mutation records the
-  order (items, prices, 8% tax) server-side; demo-catalogue orders are
-  placed locally and labelled as such. Card inputs are display-only and
-  are never sent to/stored by the server.
+- **Checkout (real):** `createOrder` mutation records the order (items,
+  prices, FOLIO10 promo, 8% tax) server-side for API books; any local-only
+  items are labelled as such. Card inputs are display-only and are never
+  sent to/stored by the server.
 - **Concierge:** keyword scoring over the loaded catalogue
   (`src/services/recommend.js`, generalizing the original hard-coded
   demo branches). The pgvector semantic-search service in
@@ -155,7 +155,7 @@ Shelf data is real: reading-list status/rating/finished-date per book
 (`UserBook`), stats and reading DNA derived from it, latest note = the
 reader's newest review, preferences/profile stored on the user.
 The journal section/modal reads `JournalArticle` rows (seeded Issue 01;
-bundled text only as an offline fallback, like the demo catalogue).
+bundled text only as an offline fallback).
 Still not wired: Google sign-in and password reset (no OAuth/mail
 credentials — the UI says so), server-side cart sync (the bag is a
 persisted guest cart; checkout posts a real order), and the pgvector

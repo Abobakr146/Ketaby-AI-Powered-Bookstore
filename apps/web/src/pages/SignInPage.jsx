@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
-import { DEMO_BOOKS } from '../data/demoBooks.js';
 import BookCover from '../components/BookCover.jsx';
 
 const INPUT_CLASS =
@@ -24,8 +23,6 @@ export default function SignInPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const sideBooks = [books[0], books[2]].filter(Boolean);
-  const sideFallback =
-    sideBooks.length >= 2 ? sideBooks : [DEMO_BOOKS[0], DEMO_BOOKS[2]];
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -173,26 +170,32 @@ export default function SignInPage() {
               </p>
             </div>
 
-            <div className="relative flex items-center justify-center my-8">
-              <div className="-rotate-[8deg] -mr-5 z-10">
-                <BookCover
-                  titleLines={sideFallback[0].coverTitle}
-                  author={sideFallback[0].author}
-                  bgColor={sideFallback[0].coverBg}
-                  coverUrl={sideFallback[0].coverUrl}
-                  size="hero"
-                />
+            {sideBooks.length > 0 && (
+              <div className="relative flex items-center justify-center my-8">
+                {sideBooks[0] && (
+                  <div className="-rotate-[8deg] -mr-5 z-10">
+                    <BookCover
+                      titleLines={sideBooks[0].coverTitle}
+                      author={sideBooks[0].author}
+                      bgColor={sideBooks[0].coverBg}
+                      coverUrl={sideBooks[0].coverUrl}
+                      size="hero"
+                    />
+                  </div>
+                )}
+                {sideBooks[1] && (
+                  <div className="rotate-[6deg] z-20 translate-y-2">
+                    <BookCover
+                      titleLines={sideBooks[1].coverTitle}
+                      author={sideBooks[1].author}
+                      bgColor={sideBooks[1].coverBg}
+                      coverUrl={sideBooks[1].coverUrl}
+                      size="hero"
+                    />
+                  </div>
+                )}
               </div>
-              <div className="rotate-[6deg] z-20 translate-y-2">
-                <BookCover
-                  titleLines={sideFallback[1].coverTitle}
-                  author={sideFallback[1].author}
-                  bgColor={sideFallback[1].coverBg}
-                  coverUrl={sideFallback[1].coverUrl}
-                  size="hero"
-                />
-              </div>
-            </div>
+            )}
 
             <div className="space-y-3">
               <div className="text-[10px] font-bold tracking-[0.08em] uppercase">

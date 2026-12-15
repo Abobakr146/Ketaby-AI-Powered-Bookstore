@@ -1,8 +1,7 @@
-// Concierge recommendations over whatever catalogue is loaded (API books or
-// the demo fallback). The original App.jsx hard-coded keyword -> book-id
-// branches for its six demo titles; this generalizes that behaviour to any
-// catalogue via simple keyword scoring. The pgvector semantic-search service
-// (services/semantic-search) is the planned upgrade path — see README.
+// Concierge recommendations over the loaded catalogue. The original App.jsx
+// hard-coded keyword -> book-id branches; this generalizes that behaviour to
+// any catalogue via simple keyword scoring. The pgvector semantic-search
+// service (services/semantic-search) is the planned upgrade path — see README.
 
 const BOOSTS = [
   {

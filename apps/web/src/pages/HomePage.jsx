@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { ArrowRight, ArrowUpRight, Check } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
-import { DEMO_BOOKS, MOODS } from '../data/demoBooks.js';
+import { MOODS } from '../data/content.js';
 import BookCard from '../components/BookCard.jsx';
 import BookCover from '../components/BookCover.jsx';
 import ConciergeChat from '../components/ConciergeChat.jsx';
 import * as api from '../services/api.js';
 
 export default function HomePage() {
-  const { books, navigateTo, setJournalOpen, setDiscoverMoodId, journal } = useStore();
+  const { books, booksSource, booksLoading, navigateTo, setJournalOpen, setDiscoverMoodId, journal } =
+    useStore();
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
   const [newsletterError, setNewsletterError] = useState('');
@@ -32,8 +33,7 @@ export default function HomePage() {
     }
   };
 
-  const heroBooks = [books[0], books[1]].filter(Boolean);
-  const heroFallback = heroBooks.length >= 2 ? heroBooks : [DEMO_BOOKS[0], DEMO_BOOKS[2]];
+  const heroBooks = books.slice(0, 2);
 
   return (
     <>
@@ -79,24 +79,37 @@ export default function HomePage() {
             <div className="relative w-full max-w-[520px] aspect-[1.06/1] bg-[#C8BAFA] rounded-[24px] overflow-hidden flex items-center justify-center p-6 sm:p-10">
               <div className="absolute w-[82%] h-[82%] rounded-full border border-[#5E2CED]/25 pointer-events-none" />
               <div className="relative flex items-center justify-center -mt-4">
-                <div className="-rotate-[8deg] -mr-5 z-10 hover:rotate-[-5deg] transition-transform duration-300">
-                  <BookCover
-                    titleLines={heroFallback[0].coverTitle}
-                    author={heroFallback[0].author}
-                    bgColor={heroFallback[0].coverBg}
-                    coverUrl={heroFallback[0].coverUrl}
-                    size="hero"
-                  />
-                </div>
-                <div className="rotate-[6deg] z-20 translate-y-2 hover:rotate-[3deg] transition-transform duration-300">
-                  <BookCover
-                    titleLines={heroFallback[1].coverTitle}
-                    author={heroFallback[1].author}
-                    bgColor={heroFallback[1].coverBg}
-                    coverUrl={heroFallback[1].coverUrl}
-                    size="hero"
-                  />
-                </div>
+                {heroBooks[0] && (
+                  <div className="-rotate-[8deg] -mr-5 z-10 hover:rotate-[-5deg] transition-transform duration-300">
+                    <BookCover
+                      titleLines={heroBooks[0].coverTitle}
+                      author={heroBooks[0].author}
+                      bgColor={heroBooks[0].coverBg}
+                      coverUrl={heroBooks[0].coverUrl}
+                      size="hero"
+                    />
+                  </div>
+                )}
+                {heroBooks[1] && (
+                  <div className="rotate-[6deg] z-20 translate-y-2 hover:rotate-[3deg] transition-transform duration-300">
+                    <BookCover
+                      titleLines={heroBooks[1].coverTitle}
+                      author={heroBooks[1].author}
+                      bgColor={heroBooks[1].coverBg}
+                      coverUrl={heroBooks[1].coverUrl}
+                      size="hero"
+                    />
+                  </div>
+                )}
+                {heroBooks.length === 0 && (
+                  <div className="text-[13px] font-semibold text-[#18181B]/70 text-center max-w-[240px]">
+                    {booksLoading
+                      ? 'Loading the shelves…'
+                      : booksSource === 'offline'
+                        ? 'Catalogue unavailable — start the API to browse books.'
+                        : 'No books published yet.'}
+                  </div>
+                )}
               </div>
               <div
                 className="absolute bottom-6 right-5 sm:right-7 z-30 bg-white border-[1.5px] border-[#18181B] px-4 py-2.5 -rotate-[3deg]"
@@ -151,11 +164,21 @@ export default function HomePage() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {books.slice(0, 4).map((book) => (
-            <BookCard key={book.id} book={book} />
-          ))}
-        </div>
+        {books.length === 0 ? (
+          <div className="bg-white rounded-[18px] border border-[#E5E1D8] p-8 text-[14px] text-[#52525B]">
+            {booksLoading
+              ? 'Loading the shelves…'
+              : booksSource === 'offline'
+                ? 'Could not reach the Ketaby API — the catalogue is unavailable right now.'
+                : 'No books published yet.'}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {books.slice(0, 4).map((book) => (
+              <BookCard key={book.id} book={book} />
+            ))}
+          </div>
+        )}
       </section>
 
       <section id="concierge" className="max-w-[1220px] mx-auto px-5 sm:px-8 pb-16 md:pb-20">

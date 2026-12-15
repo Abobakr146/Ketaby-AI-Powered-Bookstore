@@ -2,7 +2,7 @@
 // book shape used by the pages (originally the hard-coded BOOKS in App.jsx).
 // Demo-fallback books already use the UI shape; API books are normalized here.
 
-import { MOODS } from '../data/demoBooks.js';
+import { MOODS } from '../data/content.js';
 
 const PALETTES = [
   { cardBg: '#EBE3FC', coverBg: '#FF7349' },

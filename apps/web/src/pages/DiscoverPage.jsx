@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Search } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
-import { MOODS } from '../data/demoBooks.js';
+import { MOODS } from '../data/content.js';
 import { moodMatches } from '../lib/books.js';
 import BookCard from '../components/BookCard.jsx';
 
@@ -109,17 +109,17 @@ export default function DiscoverPage() {
           <br />
           just a search away.
         </h1>
-        {booksSource === 'demo' && !booksLoading && (
-          <p className="text-[12.5px] text-[#71717A] mt-2">
-            Showing the bundled demo catalogue — start the API (apps/api) and seed/import books to
-            browse the live catalogue here.
+        {booksSource === 'offline' && !booksLoading && (
+          <p className="text-[12.5px] text-red-600 mt-2">
+            Could not reach the Ketaby API — the catalogue is unavailable right now. Start the
+            backend (apps/api on port 8000) and reload.
           </p>
         )}
       </div>
 
-      {/* The grid filters the loaded catalogue client-side (identical for API
-          and demo books). The GraphQL `books(search:)` argument offers the
-          same search server-side — see services/api.js / resolvers. */}
+      {/* The grid filters the loaded catalogue client-side. The GraphQL
+          `books(search:)` argument offers the same search server-side — see
+          services/api.js / resolvers. */}
       <form
         onSubmit={(e) => e.preventDefault()}
         className="flex items-center bg-white border-[1.5px] border-[#18181B] rounded-full p-1.5 pl-6"
@@ -284,14 +284,18 @@ export default function DiscoverPage() {
 
           {filteredBooks.length === 0 && !booksLoading ? (
             <div className="bg-white rounded-[18px] border border-[#E5E1D8] p-10 text-center text-[14px] text-[#52525B]">
-              No books match those filters yet.{' '}
-              <button
-                type="button"
-                onClick={clearAll}
-                className="text-[#5E2CED] font-semibold hover:underline cursor-pointer"
-              >
-                Clear all filters
-              </button>
+              {booksSource === 'offline'
+                ? 'The catalogue is unavailable — start the Ketaby API (apps/api) and reload.'
+                : 'No books match those filters yet.'}{' '}
+              {booksSource !== 'offline' && (
+                <button
+                  type="button"
+                  onClick={clearAll}
+                  className="text-[#5E2CED] font-semibold hover:underline cursor-pointer"
+                >
+                  Clear all filters
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

@@ -73,7 +73,7 @@ export default function CheckoutPage() {
         ? `Order #${placedOrder.id} confirmed with the Ketaby API — total ${formatPrice(
             placedOrder.totalPrice
           )}.`
-        : 'Placed in demo mode (API books only are recorded server-side).'
+        : 'Placed locally — only catalogue books are recorded server-side.'
     );
   };
 

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, Heart } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
-import { DEMO_REVIEWS } from '../data/demoBooks.js';
 import { formatPrice, isUuid, normalizeReview } from '../lib/books.js';
 import * as api from '../services/api.js';
 import BookCard from '../components/BookCard.jsx';
@@ -36,7 +35,7 @@ export default function BookPage() {
     setDetailQty(1);
     setReviewModalOpen(false);
     if (!activeBook || !isUuid(activeBook.id)) {
-      setReviews(DEMO_REVIEWS);
+      setReviews([]);
       return undefined;
     }
     let cancelled = false;
@@ -54,7 +53,23 @@ export default function BookPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeBookId]);
 
-  if (!activeBook) return null;
+  if (!activeBook) {
+    return (
+      <section className="max-w-[560px] mx-auto px-5 py-16 text-center space-y-4">
+        <h1 className="text-[26px] font-extrabold">Book not found</h1>
+        <p className="text-[14.5px] text-[#52525B]">
+          That title isn&apos;t available in the catalogue right now.
+        </p>
+        <button
+          type="button"
+          onClick={() => navigateTo('discover')}
+          className="px-6 py-3 rounded-full bg-[#5E2CED] text-white text-[14px] font-semibold border-[1.5px] border-[#18181B] cursor-pointer"
+        >
+          Browse the shelves
+        </button>
+      </section>
+    );
+  }
   const book = activeBook;
   const isWished = wishlist.includes(book.id);
   const displayName = user
@@ -63,8 +78,8 @@ export default function BookPage() {
 
   const submitReview = async (text) => {
     // Reviews are real backend records: publishing requires a signed-in
-    // session (and an API book). Signed-out/demo clicks go to sign-in
-    // instead of faking a local-only review.
+    // session (and an API book). Signed-out clicks go to sign-in instead
+    // of faking a local-only review.
     if (!user || !isUuid(book.id)) {
       showToast('Sign in to publish a review.');
       navigateTo('signin');
