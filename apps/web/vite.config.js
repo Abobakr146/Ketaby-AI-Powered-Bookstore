@@ -1,8 +1,12 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 
-// The API base URL is configured with VITE_API_URL (see .env.example);
-// it defaults to the Django dev server in src/services/api.js.
+// The Django API (apps/api) is reached through the dev-server proxy so the
+// browser sees everything as SAME-ORIGIN. That matters for Django's session
+// + CSRF cookies: cross-origin (localhost:5174 -> 127.0.0.1:8000) the SPA
+// cannot read `document.cookie` and SameSite=Lax cookies are not sent.
+//
+// Set VITE_API_URL only if you want to bypass the proxy (e.g. a deployed API).
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -10,5 +14,12 @@ export default defineConfig({
     // Vite/React dev servers; keep in sync with CORS_ALLOWED_ORIGINS.
     port: 5174,
     host: true,
+    proxy: {
+      '/graphql': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      '/admin': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      '/media': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      '/static': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+    },
   },
 });

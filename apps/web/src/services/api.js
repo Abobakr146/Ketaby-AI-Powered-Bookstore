@@ -1,20 +1,25 @@
 // HTTP client for the Django backend (apps/api).
 //
-// GraphQL:  POST VITE_API_URL            (default http://127.0.0.1:8000/graphql/)
-// Auth:     POST <api-root>api/auth/...  (session cookie, credentials:
-//           'include', so sign-in persists across GraphQL mutations)
+// By default it talks to the Vite dev-server proxy (relative /graphql/ and
+// /api/ — see vite.config.js) so everything is SAME-ORIGIN and Django's
+// session + CSRF cookies work. Set VITE_API_URL only to call a deployed API
+// directly (then the API must allow this origin and serve cookies suitably).
 //
-// Set VITE_API_URL in apps/web/.env.local (see .env.example at repo root).
+// GraphQL:  POST /graphql/
+// Auth:     POST /api/auth/...  (session cookie, credentials: 'include')
+//
+// Django CSRF: GET /api/csrf/ returns the token in JSON (and sets the
+// csrftoken cookie). GraphQL POSTs send X-CSRFToken. Login/logout rotate the
+// token, so it is cached in memory and refreshed after auth changes.
 
-const GRAPHQL_URL =
-  import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/graphql/';
+const GRAPHQL_URL = import.meta.env.VITE_API_URL || '/graphql/';
 const API_ROOT = GRAPHQL_URL.replace(/\/graphql\/?$/, '/');
 
-// Django CSRF: GET /api/csrf/ sets the csrftoken cookie; GraphQL POSTs send
-// it back as X-CSRFToken. Login/logout rotate the token, so invalidate then.
+let csrfToken = null;
 let csrfTokenPromise = null;
 
 function readCookie(name) {
+  if (typeof document === 'undefined') return null;
   const match = document.cookie
     .split(';')
     .map((part) => part.trim())
@@ -23,13 +28,16 @@ function readCookie(name) {
 }
 
 async function ensureCsrfToken() {
-  const existing = readCookie('csrftoken');
-  if (existing) return existing;
+  if (csrfToken) return csrfToken;
   if (!csrfTokenPromise) {
     csrfTokenPromise = fetch(`${API_ROOT}api/csrf/`, {
       credentials: 'include',
     })
-      .then(() => readCookie('csrftoken'))
+      .then((response) => response.json().catch(() => ({})))
+      .then((payload) => {
+        csrfToken = payload.csrfToken || readCookie('csrftoken');
+        return csrfToken;
+      })
       .catch(() => null)
       .finally(() => {
         csrfTokenPromise = null;
@@ -39,6 +47,7 @@ async function ensureCsrfToken() {
 }
 
 function invalidateCsrfToken() {
+  csrfToken = null;
   csrfTokenPromise = null;
 }
 

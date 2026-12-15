@@ -9,8 +9,15 @@ from django.views.decorators.http import require_POST
 
 @ensure_csrf_cookie
 def csrf_cookie(request):
-    """Sets the csrftoken cookie so the SPA can send X-CSRFToken on POSTs."""
-    return JsonResponse({"ok": True})
+    """Sets the csrftoken cookie and returns the token in JSON.
+
+    Returning the token in the body lets the SPA work even when an API is
+    called cross-origin (document.cookie is per-origin and cannot read the
+    API's cookie).
+    """
+    from django.middleware.csrf import get_token
+
+    return JsonResponse({"ok": True, "csrfToken": get_token(request)})
 
 
 @csrf_exempt
