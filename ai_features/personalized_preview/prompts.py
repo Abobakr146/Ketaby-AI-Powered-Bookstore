@@ -157,9 +157,13 @@ IMPORTANT RULES:
 
 def build_user_prompt(data: dict) -> str:
     context = json.dumps(data, ensure_ascii=False, indent=2)
+    language = str(data.get("language") or "en")
 
     return f"""
 Generate a book preview using the following information.
+Write the paragraph in this language: {language}.
+Copy the value of book_title exactly as provided. Never translate,
+transliterate, or alter the book title.
 
 <BOOK_AND_READER_DATA>
 {context}

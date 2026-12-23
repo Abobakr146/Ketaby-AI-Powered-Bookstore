@@ -49,16 +49,14 @@ INTERACTIONS_VIEW = "features.mv_book_interactions"
 # choose a model without writing SQL.
 BOOK_EMBEDDING_COLUMNS = {
     "minilm": "embedding_representation_minilm",
-    "mpnet": "embedding_representation_mpnet",
 }
 USER_GOAL_EMBEDDING_COLUMNS = {
     "minilm": "goals_embedding_minilm",
-    "mpnet": "goals_embedding_mpnet",
-}
+}    
 
 # Recommendation code uses mpnet vectors, so mpnet is the default when a
 # caller explicitly asks for embeddings.
-DEFAULT_EMBEDDING_MODEL = "mpnet"
+DEFAULT_EMBEDDING_MODEL = "minilm"
 
 
 class DatabaseLoadError(Exception):

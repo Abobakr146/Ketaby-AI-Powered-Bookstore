@@ -27,6 +27,7 @@ class PreviewContext(BaseModel):
 
 
 class PreviewRequest(BaseModel):
+    language: str = "en"
     book_title: str
     book_description: str
     book_topics: List[str] = Field(default_factory=list)

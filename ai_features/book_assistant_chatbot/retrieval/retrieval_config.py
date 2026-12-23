@@ -1,27 +1,35 @@
-"""Retrieval settings, read from environment variables."""  # no file paths anymore: the DB is the source
+"""Retrieval settings, read from environment variables."""
 
 import os  # read env
 from dataclasses import dataclass  # immutable config
+from pathlib import Path  # locate .env files deterministically
 from typing import Mapping, Optional  # typing
 
-from dotenv import load_dotenv  # load the root .env (DATABASE_URL lives there)
+from dotenv import load_dotenv  # load DATABASE_URL + CHATBOT_* settings
 
 from ai_features.book_assistant_chatbot.retrieval.embeddings import resolve_model  # validate model + column
 
-load_dotenv()  # semantic_search also reads the root .env
+# Explicit env loading: ai_features/.env holds DATABASE_URL and all CHATBOT_* values.
+_AI_FEATURES_DIR = Path(__file__).resolve().parents[2]  # .../ai_features
+load_dotenv(_AI_FEATURES_DIR / ".env")  # primary: ai_features/.env
+load_dotenv(_AI_FEATURES_DIR.parent / ".env")  # optional repo-root overrides
 
-DEFAULT_EMBEDDING_MODEL = "all-MiniLM-L6-v2"  # matches semantic_search and embedding_minilm
+DEFAULT_EMBEDDING_MODEL = "all-MiniLM-L6-v2"  # matches embedding_minilm
 
 
 @dataclass(frozen=True)  # immutable so requests cannot mutate shared config
 class RetrievalConfig:
     embedding_model: str = DEFAULT_EMBEDDING_MODEL  # query model
     vector_column: Optional[str] = None  # resolved from the model unless overridden
-    top_k: int = 5  # real passages returned
+    top_k: int = 5  # real passages returned (book / policies)
     min_score: float = 0.25  # drop weak matches
     keyword_weight: float = 0.3  # 0 = vector only, 1 = keyword only
     candidate_k: int = 20  # DB candidates fetched before hybrid rerank
     max_context_chars: int = 6000  # passage budget for the prompt
+
+    # ---- homepage (store) scope ----
+    store_books: int = 5  # default number of cards when the planner sets no limit
+    store_min_similarity: float = 0.25  # cosine floor for description-representation matches
 
     def __post_init__(self) -> None:  # validation + column resolution
         spec = resolve_model(self.embedding_model)  # raises ValueError if unknown
@@ -42,6 +50,10 @@ class RetrievalConfig:
             raise ValueError("CHATBOT_KEYWORD_WEIGHT must be between 0 and 1")
         if self.max_context_chars < 500:  # too small for a passage
             raise ValueError("CHATBOT_MAX_CONTEXT_CHARS must be >= 500")
+        if self.store_books < 1:  # the homepage needs at least one card
+            raise ValueError("CHATBOT_STORE_BOOKS must be an integer >= 1")
+        if not 0.0 <= self.store_min_similarity <= 1.0:  # cosine range
+            raise ValueError("CHATBOT_STORE_MIN_SIMILARITY must be between 0 and 1")
 
     @property
     def dimension(self) -> int:  # vector size, for logs
@@ -58,6 +70,10 @@ class RetrievalConfig:
             keyword_weight=_float(source, "CHATBOT_KEYWORD_WEIGHT", cls.keyword_weight),
             candidate_k=_int(source, "CHATBOT_CANDIDATE_K", cls.candidate_k),
             max_context_chars=_int(source, "CHATBOT_MAX_CONTEXT_CHARS", cls.max_context_chars),
+            store_books=_int(source, "CHATBOT_STORE_BOOKS", cls.store_books),
+            store_min_similarity=_float(
+                source, "CHATBOT_STORE_MIN_SIMILARITY", cls.store_min_similarity
+            ),
         )
 
 

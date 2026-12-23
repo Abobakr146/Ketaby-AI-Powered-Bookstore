@@ -125,12 +125,30 @@ class LLMUsage:
 
 
 @dataclass(frozen=True)
+class ToolCall:
+    """One function selected by the model."""
+
+    call_id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+@dataclass(frozen=True)
 class LLMResponse:
     text: str
     model: str
     usage: LLMUsage
     latency_s: float  # duration of the successful call only
     attempts: int = 1  # how many requests were needed (retries included)
+    tool_calls: tuple[ToolCall, ...] = ()
+
+
+@dataclass(frozen=True)
+class ToolCallResponse:
+    """Response from a tool-enabled completion."""
+
+    calls: tuple[ToolCall, ...]
+    response: LLMResponse
 
 
 @dataclass(frozen=True)
@@ -215,9 +233,41 @@ class LLMClient:
             validation_error=last_error,
         )
 
+    def generate_tool_calls(
+        self,
+        messages: Sequence[Mapping[str, str]],
+        tools: Sequence[Mapping[str, Any]],
+        *,
+        tool_choice: str | Mapping[str, Any] = "required",
+        **options: Any,
+    ) -> ToolCallResponse:
+        """Ask an OpenAI-compatible model to select one or more tools."""
+        if not tools:
+            raise ValueError("tools must contain at least one tool definition")
+        if "tools" in options or "tool_choice" in options:
+            raise ValueError("Pass tools and tool_choice through named arguments only")
+
+        options = dict(options)
+        options["tools"] = list(tools)
+        options["tool_choice"] = tool_choice
+        response = self._complete(
+            _validate_messages(messages),
+            options,
+            allow_tool_calls=True,
+        )
+        if not response.tool_calls:
+            raise LLMError("The model returned no tool call")
+        return ToolCallResponse(calls=response.tool_calls, response=response)
+
     # ---- internals ---------------------------------------------------------
 
-    def _complete(self, messages: list[dict[str, str]], options: Mapping[str, Any]) -> LLMResponse:
+    def _complete(
+        self,
+        messages: list[dict[str, str]],
+        options: Mapping[str, Any],
+        *,
+        allow_tool_calls: bool = False,
+    ) -> LLMResponse:
         reserved = _RESERVED_OPTIONS.intersection(options)
         if reserved:
             raise ValueError(f"These options cannot be passed per call: {sorted(reserved)}")
@@ -239,7 +289,12 @@ class LLMClient:
                 if attempt < self._max_attempts:
                     self._sleep(self._delay_before_retry(attempt, exc))
                 continue
-            return self._to_response(raw, time.perf_counter() - started, attempt)
+            return self._to_response(
+                raw,
+                time.perf_counter() - started,
+                attempt,
+                allow_empty=allow_tool_calls,
+            )
 
         raise LLMError(
             f"LLM request failed after {self._max_attempts} attempts: {last_exc}",
@@ -251,11 +306,20 @@ class LLMClient:
         retry_after = _retry_after_seconds(exc) or 0.0
         return min(max(backoff, retry_after), self._max_backoff_s)
 
-    def _to_response(self, raw: Any, latency_s: float, attempts: int) -> LLMResponse:
+    def _to_response(
+        self,
+        raw: Any,
+        latency_s: float,
+        attempts: int,
+        *,
+        allow_empty: bool = False,
+    ) -> LLMResponse:
         choices = getattr(raw, "choices", None) or []
         choice = choices[0] if choices else None
-        text = getattr(getattr(choice, "message", None), "content", None)
-        if not text:
+        message = getattr(choice, "message", None)
+        text = getattr(message, "content", None)
+        tool_calls = _parse_tool_calls(getattr(message, "tool_calls", None))
+        if not text and not allow_empty:
             reason = getattr(choice, "finish_reason", None)
             hint = (
                 " The token limit was reached, possibly by hidden reasoning tokens;"
@@ -264,6 +328,7 @@ class LLMClient:
                 else ""
             )
             raise LLMError(f"The model returned an empty response (finish_reason={reason!r}).{hint}")
+        text = text or ""
 
         usage_raw = getattr(raw, "usage", None)
         prompt = getattr(usage_raw, "prompt_tokens", None)
@@ -278,6 +343,7 @@ class LLMClient:
             usage=LLMUsage(prompt, completion, total),
             latency_s=latency_s,
             attempts=attempts,
+            tool_calls=tool_calls,
         )
 
 
@@ -329,6 +395,37 @@ def _is_retryable(exc: Exception) -> bool:
     if isinstance(status, int):
         return status in _RETRYABLE_STATUS or status >= 500
     return type(exc).__name__ in _RETRYABLE_ERROR_NAMES
+
+
+def _parse_tool_calls(raw_calls: Any) -> tuple[ToolCall, ...]:
+    """Convert SDK tool-call objects into validated plain dataclasses."""
+    parsed: list[ToolCall] = []
+    for index, raw_call in enumerate(raw_calls or ()):
+        function = getattr(raw_call, "function", None)
+        name = str(getattr(function, "name", "") or "").strip()
+        raw_arguments = getattr(function, "arguments", "{}") or "{}"
+        if not name:
+            raise LLMError(f"Tool call {index} has no function name")
+        try:
+            arguments = (
+                raw_arguments
+                if isinstance(raw_arguments, dict)
+                else json.loads(str(raw_arguments))
+            )
+        except (TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise LLMError(
+                f"Tool {name!r} returned invalid JSON arguments"
+            ) from exc
+        if not isinstance(arguments, dict):
+            raise LLMError(f"Tool {name!r} arguments must be a JSON object")
+        parsed.append(
+            ToolCall(
+                call_id=str(getattr(raw_call, "id", "") or f"call_{index}"),
+                name=name,
+                arguments=arguments,
+            )
+        )
+    return tuple(parsed)
 
 
 def _retry_after_seconds(exc: Exception) -> float | None:
