@@ -6,3 +6,11 @@ python-dotenv
 pydantic
 openai
 redis
+transformers
+sentencepiece
+langgraph
+langchain-core
+langchain-openai
+kokoro
+soundfile
+numpy
