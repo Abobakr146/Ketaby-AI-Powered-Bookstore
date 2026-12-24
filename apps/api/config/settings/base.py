@@ -120,6 +120,25 @@ AUTH_PASSWORD_VALIDATORS = [
 
 AUTH_USER_MODEL = 'accounts.User'
 
+# --- Google OAuth 2.0 sign-in -------------------------------------------------
+# All four are optional: with GOOGLE_CLIENT_ID/SECRET unset the storefront's
+# Google button reports that sign-in is not configured instead of crashing.
+#
+# GOOGLE_REDIRECT_URI must be registered verbatim in the Google Cloud console
+# (Authorized redirect URIs). It defaults to the Vite dev-server origin so the
+# callback stays SAME-ORIGIN as the storefront — that is what lets Django's
+# session cookie survive the round trip through Google. Point it at your
+# deployed origin in production.
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
+GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET', '')
+GOOGLE_REDIRECT_URI = os.environ.get(
+    'GOOGLE_REDIRECT_URI', 'http://localhost:5174/api/auth/google/callback/'
+)
+# Where to send the browser once the callback has established a session.
+GOOGLE_POST_LOGIN_REDIRECT = os.environ.get(
+    'GOOGLE_POST_LOGIN_REDIRECT', 'http://localhost:5174/'
+)
+
 LANGUAGE_CODE = 'en-us'
 
 TIME_ZONE = 'UTC'

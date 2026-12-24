@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.urls import path
 
 from apps.accounts import views as account_views
+from apps.accounts.google import google_callback, google_login, google_status
 from apps.core.views import csrf_cookie, health, newsletter_subscribe
 from apps.graphql.context import CustomGraphQLView
 
@@ -15,6 +16,10 @@ urlpatterns = [
     path('api/auth/signin/', account_views.signin, name="auth-signin"),
     path('api/auth/signout/', account_views.signout, name="auth-signout"),
     path('api/auth/me/', account_views.me, name="auth-me"),
+    # Google OAuth 2.0 (Authorization Code flow). See apps/accounts/google.py.
+    path('api/auth/google/status/', google_status, name="auth-google-status"),
+    path('api/auth/google/login/', google_login, name="auth-google-login"),
+    path('api/auth/google/callback/', google_callback, name="auth-google-callback"),
     path(
         'graphql/',
         CustomGraphQLView.as_view(graphiql=settings.DEBUG),

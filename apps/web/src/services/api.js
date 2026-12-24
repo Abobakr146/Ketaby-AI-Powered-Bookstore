@@ -280,3 +280,14 @@ export async function fetchMe() {
   const payload = await response.json().catch(() => ({}));
   return payload.user || null;
 }
+
+// Google OAuth: the browser leaves the SPA for these, so they are plain URLs
+// rather than fetch calls. See apps/api/apps/accounts/google.py.
+export const GOOGLE_LOGIN_URL = `${API_ROOT}api/auth/google/login/`;
+
+export async function fetchGoogleStatus() {
+  const response = await fetch(`${API_ROOT}api/auth/google/status/`);
+  if (!response.ok) return false;
+  const payload = await response.json().catch(() => ({}));
+  return Boolean(payload.configured);
+}

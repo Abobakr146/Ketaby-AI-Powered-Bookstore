@@ -96,6 +96,7 @@ export function StoreProvider({ children }) {
   const [toastMsg, setToastMsg] = useState('');
   const [journalOpen, setJournalOpen] = useState(false);
   const toastTimer = useRef(null);
+  const authReturnHandled = useRef(false);
 
   const showToast = useCallback((msg) => {
     setToastMsg(msg);
@@ -310,6 +311,36 @@ export function StoreProvider({ children }) {
     },
     [page]
   );
+
+  // Google sign-in drops the browser back here after the OAuth round trip.
+  // Report the outcome once, then strip the one-shot params so a refresh
+  // doesn't replay the toast. Success waits for the session restore to land
+  // before navigating, otherwise ShelfPage would briefly show its
+  // "not signed in" state.
+  useEffect(() => {
+    if (authReturnHandled.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const error = params.get('auth_error');
+    if (!error && params.get('auth') !== 'google') return;
+    if (!error && !user) return;
+
+    authReturnHandled.current = true;
+    params.delete('auth_error');
+    params.delete('auth');
+    const query = params.toString();
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}`
+    );
+
+    if (error) {
+      showToast(error);
+      return;
+    }
+    navigateTo('shelf');
+    showToast('Signed in with Google');
+  }, [user, navigateTo, showToast]);
 
   // --- Bag & wishlist ---------------------------------------------------------
   const toggleWishlist = useCallback(

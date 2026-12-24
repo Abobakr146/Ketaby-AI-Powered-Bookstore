@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
 import BookCover from '../components/BookCover.jsx';
+import { GOOGLE_LOGIN_URL, fetchGoogleStatus } from '../services/api.js';
 
 const INPUT_CLASS =
   'w-full px-4 py-3 rounded-[4px] bg-[#FCFAF5] border border-[#26231D]/20 focus:border-[#2F4A3C] text-[14px] outline-none transition-colors';
@@ -21,8 +22,31 @@ export default function SignInPage() {
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [googleConfigured, setGoogleConfigured] = useState(false);
 
   const sideBooks = [books[0], books[2]].filter(Boolean);
+
+  // Ask the API whether Google sign-in can work, so the button gives a useful
+  // answer instead of navigating away and coming back with an error.
+  useEffect(() => {
+    let cancelled = false;
+    fetchGoogleStatus()
+      .then((configured) => {
+        if (!cancelled) setGoogleConfigured(configured);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const startGoogleSignIn = () => {
+    if (googleConfigured) {
+      window.location.assign(GOOGLE_LOGIN_URL);
+      return;
+    }
+    showToast('Google sign-in is not configured yet — please use email.');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -62,7 +86,7 @@ export default function SignInPage() {
 
           <button
             type="button"
-            onClick={() => showToast('Google sign-in is not configured yet — please use email.')}
+            onClick={startGoogleSignIn}
             className="w-full py-3 rounded-[3px] bg-[#FCFAF5] border border-[#26231D]/20 text-[13px] font-medium hover:border-[#2F4A3C] transition-colors cursor-pointer"
           >
             Continue with Google

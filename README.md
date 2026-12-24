@@ -142,7 +142,8 @@ Or from the repo root: `npm run dev:web` / `npm run build:web` / `npm run dev:ap
   is also implemented.
 - **Auth (real):** `/api/auth/register|signin|signout|me/` (Django session
   cookie). Sign-in/sign-up pages call these; the header/shelf reflect the
-  session. Google button and password-reset are not configured and say so.
+  session. Google sign-in is implemented (OAuth 2.0 Authorization Code flow,
+  see below); password-reset is not configured and says so.
 - **Reviews (real):** `bookReviews` query + `createReview` mutation
   (sign-in required to publish; signed-out notes stay on the device).
 - **Bag/wishlist:** guest state persisted in `localStorage`.
@@ -161,10 +162,42 @@ Shelf data is real: reading-list status/rating/finished-date per book
 reader's newest review, preferences/profile stored on the user.
 The journal section/modal reads `JournalArticle` rows (seeded Issue 01;
 bundled text only as an offline fallback).
-Still not wired: Google sign-in and password reset (no OAuth/mail
-credentials — the UI says so), server-side cart sync (the bag is a
-persisted guest cart; checkout posts a real order), and the pgvector
-semantic-search concierge upgrade.
+Still not wired: password reset (no mail credentials — the UI says so),
+server-side cart sync (the bag is a persisted guest cart; checkout posts a
+real order), and the pgvector semantic-search concierge upgrade.
+
+## Google sign-in
+
+Email/password auth works with no configuration. Google sign-in needs OAuth
+credentials:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials)
+   create an **OAuth client ID** of type *Web application*.
+2. Add `http://localhost:5174/api/auth/google/callback/` to **Authorized
+   redirect URIs** (it must match `GOOGLE_REDIRECT_URI` exactly).
+3. Put the credentials in `apps/api/.env`:
+
+   ```
+   GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=...
+   ```
+
+4. Restart the API. The button on the sign-in page then starts the flow
+   instead of reporting that it is unconfigured.
+
+The implementation lives in `apps/api/apps/accounts/google.py` and adds no
+new dependencies: it exchanges the authorization code for an access token and
+reads the profile from Google's OpenID Connect userinfo endpoint, so no local
+JWT signature verification is needed. Accounts are linked to an existing
+password account only when Google reports `email_verified`, and Google-created
+accounts get an unusable password. Run `python manage.py migrate` after
+pulling this change (it adds `accounts.User.google_id`).
+
+To test without touching the real Google endpoints:
+
+```bash
+cd apps/api && python manage.py test apps.accounts
+```
 
 ## API surface (apps/api)
 
@@ -173,6 +206,7 @@ semantic-search concierge upgrade.
 - `POST /api/newsletter/` — store a newsletter signup `{email}`
 - `POST /api/auth/register/`, `.../signin/`, `.../signout/` · `GET /api/auth/me/`
   (payload includes parsed `preferences`)
+- `GET /api/auth/google/status/` · `/login/` · `/callback/` — Google OAuth 2.0
 - `POST /graphql/` — queries: `books`, `book`, `categories`, `authors`,
   `bookReviews`, `journalArticles`, `myReadingList`, `myReviews`;
   mutations: `createReview`, `createOrder` (incl. server-side `FOLIO10`
