@@ -141,7 +141,13 @@ def import_book_record(record):
         else BookStatus.PUBLISHED
     )
     if record.get("cover_url"):
-        book.cover_url = str(record["cover_url"])[:4096]
+        incoming = str(record["cover_url"])[:4096]
+        # Keep self-hosted covers (/covers/...): the upstream CDN is
+        # unreachable from some networks, so once a book has a local
+        # cover we don't point it back at the remote URL. The original
+        # source URL stays in meta_data["source_cover_url"].
+        if not (book.cover_url or "").startswith("/covers/"):
+            book.cover_url = incoming
 
     meta = dict(book.meta_data or {})
     if source_id is not None:
