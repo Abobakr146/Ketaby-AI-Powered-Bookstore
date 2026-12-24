@@ -1,6 +1,6 @@
 import { Heart } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
-import { formatPrice } from '../lib/books.js';
+import { formatPrice, stockState } from '../lib/books.js';
 import BookCover from './BookCover.jsx';
 import Stars from './Stars.jsx';
 
@@ -10,6 +10,7 @@ export default function BookCard({ book, showRating = false, subline = null }) {
   const { navigateTo, toggleWishlist, wishlist } = useStore();
   if (!book) return null;
   const isWished = wishlist.includes(book.id);
+  const stock = stockState(book);
 
   return (
     <div
@@ -37,6 +38,15 @@ export default function BookCard({ book, showRating = false, subline = null }) {
         <span className="text-[#8A8072]">{book.author}</span>
         <span className="font-semibold text-[#26231D]">{formatPrice(book.price)}</span>
       </div>
+      {stock.known && stock.tone !== 'ok' && (
+        <div
+          className={`text-[11px] font-semibold uppercase tracking-[0.06em] mt-1 ${
+            stock.tone === 'out' ? 'text-[#9B3B30]' : 'text-[#B08A4F]'
+          }`}
+        >
+          {stock.label}
+        </div>
+      )}
       {showRating && (
         <div className="text-[11.5px] text-[#8A8072] mt-1.5 flex items-center gap-1.5">
           <Stars rating={book.rating} sizeClass="w-3 h-3" />

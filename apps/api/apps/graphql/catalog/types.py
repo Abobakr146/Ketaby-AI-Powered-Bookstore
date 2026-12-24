@@ -105,5 +105,6 @@ class BookType(DjangoObjectType):
             "price",
             "page_count",
             "format",
+            "stock",
             "meta_data",
         )

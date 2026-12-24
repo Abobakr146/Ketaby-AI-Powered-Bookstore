@@ -67,13 +67,22 @@ export default function Header() {
 
         <div className="flex items-center gap-5 sm:gap-7 text-[13px] font-medium text-[#5A5347]">
           {isSignedIn ? (
-            <button
-              type="button"
-              onClick={() => navigateTo('shelf')}
-              className={`hidden sm:inline-block ${navLinkClass(page === 'shelf')}`}
-            >
-              My shelf
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => navigateTo('shelf')}
+                className={`hidden sm:inline-block ${navLinkClass(page === 'shelf')}`}
+              >
+                My shelf
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('orders')}
+                className={`hidden sm:inline-block ${navLinkClass(page === 'orders')}`}
+              >
+                My orders
+              </button>
+            </>
           ) : (
             <button
               type="button"
@@ -119,6 +128,9 @@ export default function Header() {
               label: isSignedIn ? 'My shelf' : 'Sign in',
               action: () => navigateTo(isSignedIn ? 'shelf' : 'signin'),
             },
+            ...(isSignedIn
+              ? [{ label: 'My orders', action: () => navigateTo('orders') }]
+              : []),
           ].map((item) => (
             <button
               key={item.label}

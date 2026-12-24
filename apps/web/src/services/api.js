@@ -92,7 +92,7 @@ async function authPost(path, body) {
 }
 
 const BOOK_FIELDS = `
-  id title slug isbn description price pageCount format
+  id title slug isbn description price pageCount format stock
   averageRating totalReviews coverUrl metaData
   author { id name about }
   publisher { id name }
@@ -161,6 +161,90 @@ export async function createOrder(payload) {
     payload
   );
   return data.createOrder.order;
+}
+
+// --- Server-side cart (signed-in customers; see apps/api/apps/graphql/cart.py)
+
+const CART_ITEM_FIELDS = `id quantity book { id }`;
+const CART_FIELDS = `id items { ${CART_ITEM_FIELDS} }`;
+
+// Server cart -> the bag shape StoreContext uses: [{ id: bookId, qty }].
+export function cartToBag(cart) {
+  if (!cart || !cart.items) return [];
+  return cart.items.map((item) => ({ id: item.book.id, qty: item.quantity }));
+}
+
+export async function fetchCart() {
+  const data = await graphql(`query { cart { ${CART_FIELDS} } }`);
+  return data.cart; // null for guests
+}
+
+export async function cartAdd(bookId, quantity = 1) {
+  const data = await graphql(
+    `mutation ($bookId: UUID!, $quantity: Int!) {
+       cartAdd(bookId: $bookId, quantity: $quantity) { cart { ${CART_FIELDS} } }
+     }`,
+    { bookId, quantity }
+  );
+  return data.cartAdd.cart;
+}
+
+export async function cartSetQuantity(bookId, quantity) {
+  const data = await graphql(
+    `mutation ($bookId: UUID!, $quantity: Int!) {
+       cartSetQuantity(bookId: $bookId, quantity: $quantity) { cart { ${CART_FIELDS} } }
+     }`,
+    { bookId, quantity }
+  );
+  return data.cartSetQuantity.cart;
+}
+
+export async function cartRemove(bookId) {
+  const data = await graphql(
+    `mutation ($bookId: UUID!) {
+       cartRemove(bookId: $bookId) { cart { ${CART_FIELDS} } }
+     }`,
+    { bookId }
+  );
+  return data.cartRemove.cart;
+}
+
+export async function cartClear() {
+  const data = await graphql(`mutation { cartClear { ok } }`);
+  return data.cartClear.ok;
+}
+
+export async function cartMerge(items) {
+  const data = await graphql(
+    `mutation ($items: [CartMergeItem!]!) {
+       cartMerge(items: $items) { cart { ${CART_FIELDS} } }
+     }`,
+    { items }
+  );
+  return data.cartMerge.cart;
+}
+
+// --- Order history (signed-in customers; see apps/api/apps/graphql/orders.py)
+
+const ORDER_ITEM_FIELDS = `id quantity unitPrice book { id title slug coverUrl price }`;
+const ORDER_FIELDS = `
+  id status totalPrice itemCount createdAt
+  email firstName lastName street city state postalCode country phone
+  paymentMethod subtotal discountTotal taxTotal
+  items { ${ORDER_ITEM_FIELDS} }
+`;
+
+export async function fetchMyOrders() {
+  const data = await graphql(`query { myOrders { ${ORDER_FIELDS} } }`);
+  return data.myOrders || []; // null for guests -> empty list
+}
+
+export async function fetchOrder(id) {
+  const data = await graphql(
+    `query ($id: Int!) { order(id: $id) { ${ORDER_FIELDS} } }`,
+    { id }
+  );
+  return data.order;
 }
 
 const READING_ENTRY_FIELDS = `

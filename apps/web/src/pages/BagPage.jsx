@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { BookOpen, Minus, Plus } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
-import { formatPrice } from '../lib/books.js';
+import { formatPrice, stockState, FREE_DELIVERY_THRESHOLD } from '../lib/books.js';
 import BookCover from '../components/BookCover.jsx';
 
 export default function BagPage() {
@@ -53,7 +53,7 @@ export default function BagPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-9 items-start">
           <div className="lg:col-span-8 space-y-5">
-            {totals.subtotal >= 40 && (
+            {totals.subtotal >= FREE_DELIVERY_THRESHOLD && (
               <div className="bg-[#D5DED2] rounded-[4px] p-5 border border-[#2F4A3C]/15 border-l-2 border-l-[#2F4A3C]">
                 <div className="font-serif text-[17px] font-semibold">A good read. Free delivery.</div>
                 <div className="text-[13px] text-[#3D372E] mt-0.5">
@@ -65,6 +65,8 @@ export default function BagPage() {
             <div className="space-y-4">
               {visibleItems.map((item) => {
                 const book = booksById[item.id];
+                const stock = stockState(book);
+                const atMax = stock.known && item.qty >= book.stock;
                 return (
                   <div
                     key={book.id}
@@ -93,9 +95,23 @@ export default function BagPage() {
                         <div className="text-[12.5px] text-[#8A8072]">
                           {book.author} · {book.format} · {book.language}
                         </div>
-                        <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#3F6650]">
-                          In stock
-                        </div>
+                        {stock.known ? (
+                          <div
+                            className={`text-[11px] font-semibold uppercase tracking-[0.08em] ${
+                              stock.tone === 'out'
+                                ? 'text-[#9B3B30]'
+                                : stock.tone === 'low'
+                                ? 'text-[#B08A4F]'
+                                : 'text-[#3F6650]'
+                            }`}
+                          >
+                            {stock.label}
+                          </div>
+                        ) : (
+                          <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#3F6650]">
+                            In stock
+                          </div>
+                        )}
                         <div className="flex items-center gap-4 pt-1.5">
                           <div className="inline-flex items-center border border-[#26231D]/15 rounded-[3px] px-1.5 py-0.5 text-[13px] bg-[#F5F0E6]">
                             <button
@@ -109,7 +125,10 @@ export default function BagPage() {
                             <button
                               type="button"
                               onClick={() => updateBagQty(book.id, 1)}
-                              className="p-1.5 cursor-pointer hover:text-[#2F4A3C]"
+                              disabled={atMax}
+                              className={`p-1.5 ${
+                                atMax ? 'text-[#DBD1BF] cursor-not-allowed' : 'cursor-pointer hover:text-[#2F4A3C]'
+                              }`}
                             >
                               <Plus className="w-3 h-3" />
                             </button>

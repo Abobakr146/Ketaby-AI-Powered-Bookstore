@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import graphene
 from django.db import transaction
-from graphene_django import DjangoObjectType
+from django.db.models import F
 from graphql import GraphQLError
 
 from apps.catalog.models import Book
@@ -11,6 +11,7 @@ from apps.reviews.enums import ReviewStatus
 from apps.reviews.models import Review
 
 from .catalog.types import ReviewType
+from .orders import OrderType
 
 TAX_RATE = Decimal("0.08")
 
@@ -18,29 +19,6 @@ TAX_RATE = Decimal("0.08")
 class OrderItemInput(graphene.InputObjectType):
     book_id = graphene.UUID(required=True)
     quantity = graphene.Int(required=True)
-
-
-class OrderType(DjangoObjectType):
-    item_count = graphene.Int(required=True)
-
-    def resolve_item_count(self, info):
-        return self.items.count()
-
-    class Meta:
-        model = Order
-        fields = (
-            "id",
-            "email",
-            "first_name",
-            "last_name",
-            "subtotal",
-            "discount_total",
-            "tax_total",
-            "total_price",
-            "status",
-            "item_count",
-            "created_at",
-        )
 
 
 class CreateReview(graphene.Mutation):
@@ -99,9 +77,11 @@ class CreateOrder(graphene.Mutation):
     ):
         if not items:
             raise GraphQLError("Your bag is empty.")
-        books = {}
+        # Aggregate requested quantities per book. The storefront bag holds one
+        # line per book, but stay correct if a book appears more than once.
         subtotal = Decimal("0")
         prepared = []
+        requested = {}  # book_id -> {"book": Book, "qty": int}
         for item in items:
             book = Book.objects.filter(id=item["book_id"]).first()
             if book is None:
@@ -110,7 +90,20 @@ class CreateOrder(graphene.Mutation):
             unit_price = book.price if book.price is not None else Decimal("0")
             subtotal += unit_price * quantity
             prepared.append((book, quantity, unit_price))
-            books[book.id] = book
+            entry = requested.setdefault(book.id, {"book": book, "qty": 0})
+            entry["qty"] += quantity
+
+        # Friendly stock pre-check so the customer sees a useful message. The
+        # authoritative reservation is the conditional decrement below (after the
+        # order rows are written), so this only shapes the error text.
+        for entry in requested.values():
+            book = entry["book"]
+            if book.stock < entry["qty"]:
+                raise GraphQLError(
+                    f"Only {book.stock} left of '{book.title}'."
+                    if book.stock > 0
+                    else f"'{book.title}' is out of stock."
+                )
 
         # Server-side promo rule (mirrors the storefront): FOLIO10 = 10% off subtotal.
         discount_total = (
@@ -143,6 +136,20 @@ class CreateOrder(graphene.Mutation):
                 for book, qty, unit_price in prepared
             ]
         )
+        # Reserve stock atomically. The conditional filter only decrements when
+        # enough stock remains; a zero rowcount means a concurrent checkout took
+        # it first, so roll the whole transaction back.
+        for entry in requested.values():
+            book = entry["book"]
+            updated = Book.objects.filter(
+                id=book.id, stock__gte=entry["qty"]
+            ).update(stock=F("stock") - entry["qty"])
+            if updated == 0:
+                raise GraphQLError(
+                    f"Only {book.stock} left of '{book.title}'."
+                    if book.stock > 0
+                    else f"'{book.title}' is out of stock."
+                )
         return CreateOrder(order=order)
 
 

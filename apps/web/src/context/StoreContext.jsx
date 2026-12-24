@@ -136,6 +136,16 @@ export function StoreProvider({ children }) {
         if (cancelled) return;
         setUser(me);
         writeStored('ketaby-user-v1', me);
+        // Session restored: adopt the user's server cart as the working bag.
+        // (A fresh sign-in merges the guest bag instead — see signIn/register.)
+        if (me) {
+          api
+            .fetchCart()
+            .then((cart) => {
+              if (!cancelled && cart) setBag(api.cartToBag(cart));
+            })
+            .catch(() => {});
+        }
       })
       .catch(() => {});
     return () => {
@@ -371,31 +381,86 @@ export function StoreProvider({ children }) {
 
   const addToBag = useCallback(
     (id, qty = 1) => {
+      const book = booksById[id];
+      const maxStock = book && typeof book.stock === 'number' ? book.stock : null;
+      const existing = bag.find((i) => i.id === id);
+      const currentQty = existing ? existing.qty : 0;
+
+      // Out of stock, or already holding every available unit.
+      if (maxStock !== null && currentQty >= maxStock) {
+        showToast(
+          maxStock <= 0 ? 'This book is out of stock' : `Only ${maxStock} available`
+        );
+        return;
+      }
+      let targetQty = currentQty + qty;
+      const capped = maxStock !== null && targetQty > maxStock;
+      if (capped) targetQty = maxStock;
+
       setBag((prev) => {
-        const existing = prev.find((i) => i.id === id);
-        if (existing) {
-          return prev.map((i) => (i.id === id ? { ...i, qty: i.qty + qty } : i));
+        const ex = prev.find((i) => i.id === id);
+        if (ex) {
+          return prev.map((i) => (i.id === id ? { ...i, qty: targetQty } : i));
         }
-        return [...prev, { id, qty }];
+        return [...prev, { id, qty: targetQty }];
       });
-      showToast('Added to your bag');
+      showToast(capped ? `Only ${maxStock} available — added all we can` : 'Added to your bag');
+      // Keep the signed-in user's server cart in sync (best-effort; the local
+      // bag stays the working copy and checkout is authoritative).
+      if (user && isUuid(id)) {
+        api.cartSetQuantity(id, targetQty).catch(() => {});
+      }
     },
-    [showToast]
+    [showToast, booksById, bag, user]
   );
 
-  const updateBagQty = useCallback((id, delta) => {
-    setBag((prev) =>
-      prev
-        .map((i) => (i.id === id ? { ...i, qty: i.qty + delta } : i))
-        .filter((i) => i.qty > 0)
-    );
-  }, []);
+  const updateBagQty = useCallback(
+    (id, delta) => {
+      const book = booksById[id];
+      const maxStock = book && typeof book.stock === 'number' ? book.stock : null;
+      // Target quantity for this change (used for the server sync too).
+      const item = bag.find((i) => i.id === id);
+      let targetQty = 0;
+      if (item) {
+        targetQty = item.qty + delta;
+        if (maxStock !== null) targetQty = Math.min(targetQty, maxStock);
+        if (targetQty < 1) targetQty = 0;
+      }
+      setBag((prev) =>
+        prev
+          .map((i) => {
+            if (i.id !== id) return i;
+            let nextQty = i.qty + delta;
+            if (maxStock !== null) nextQty = Math.min(nextQty, maxStock);
+            return { ...i, qty: nextQty };
+          })
+          .filter((i) => i.qty > 0)
+      );
+      if (user && isUuid(id) && item) {
+        const sync =
+          targetQty > 0 ? api.cartSetQuantity(id, targetQty) : api.cartRemove(id);
+        sync.catch(() => {});
+      }
+    },
+    [bag, booksById, user]
+  );
 
-  const removeFromBag = useCallback((id) => {
-    setBag((prev) => prev.filter((i) => i.id !== id));
-  }, []);
+  const removeFromBag = useCallback(
+    (id) => {
+      setBag((prev) => prev.filter((i) => i.id !== id));
+      if (user && isUuid(id)) {
+        api.cartRemove(id).catch(() => {});
+      }
+    },
+    [user]
+  );
 
-  const clearBag = useCallback(() => setBag([]), []);
+  const clearBag = useCallback(() => {
+    setBag([]);
+    if (user) {
+      api.cartClear().catch(() => {});
+    }
+  }, [user]);
 
   // --- Auth ---------------------------------------------------------------------
   // Guest wishlist (localStorage) -> backend reading list, best-effort:
@@ -417,14 +482,41 @@ export function StoreProvider({ children }) {
     }
   }, [refreshReadingList]);
 
+  // --- Server cart sync ------------------------------------------------------
+  // Guests keep the bag in localStorage. Signed-in customers also persist it on
+  // the server (apps/api/apps/graphql/cart.py) so it survives across sessions.
+  // Session-restore hydration lives in the fetchMe effect above; a fresh sign-in
+  // folds the guest bag in via mergeGuestBag below.
+
+  // Fold the guest localStorage bag into the server cart (on sign-in), then
+  // adopt the merged server cart as the working bag.
+  const mergeGuestBag = useCallback(async () => {
+    const guestItems = readStored('ketaby-bag-v1', [])
+      .filter((i) => isUuid(i.id))
+      .map((i) => ({ bookId: i.id, quantity: i.qty }));
+    try {
+      const cart =
+        guestItems.length > 0
+          ? await api.cartMerge(guestItems)
+          : await api.fetchCart();
+      if (cart) setBag(api.cartToBag(cart));
+    } catch {
+      // Merge failed: the local bag is untouched and will retry next sign-in.
+    }
+  }, []);
+
+
   const signIn = useCallback(
     async (email, password) => {
       const signedInUser = await api.signIn(email, password);
       setUser(signedInUser);
       mergeGuestWishlist();
+      // Fold the guest bag into the server cart before resolving so the bag is
+      // ready when the caller navigates away.
+      await mergeGuestBag();
       return signedInUser;
     },
-    [mergeGuestWishlist]
+    [mergeGuestWishlist, mergeGuestBag]
   );
 
   const register = useCallback(
@@ -432,9 +524,10 @@ export function StoreProvider({ children }) {
       const registeredUser = await api.register(payload);
       setUser(registeredUser);
       mergeGuestWishlist();
+      await mergeGuestBag();
       return registeredUser;
     },
-    [mergeGuestWishlist]
+    [mergeGuestWishlist, mergeGuestBag]
   );
 
   const signOut = useCallback(async () => {

@@ -40,7 +40,31 @@ export function formatLabel(value) {
 
 export function formatPrice(price) {
   if (price === null || price === undefined) return '—';
-  return `$${Number(price).toFixed(2)}`;
+  const value = Number(price);
+  return `EGP ${value.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+// Store currency is EGP (see apps/api catalog pricing). Kept in one place so
+// the Paymob integration and any future currency switch stay consistent.
+export const CURRENCY = 'EGP';
+
+// Marketing/logic thresholds, in EGP.
+export const FREE_DELIVERY_THRESHOLD = 400;
+export const LOW_STOCK_THRESHOLD = 5;
+
+// Derive a display state for a book's inventory. Books without a numeric
+// stock (e.g. legacy demo fallbacks) are treated as available with no label.
+export function stockState(book) {
+  const stock = book && typeof book.stock === 'number' ? book.stock : null;
+  if (stock === null) return { available: true, known: false, label: '', tone: 'ok' };
+  if (stock <= 0) return { available: false, known: true, label: 'Out of stock', tone: 'out' };
+  if (stock <= LOW_STOCK_THRESHOLD) {
+    return { available: true, known: true, label: `Only ${stock} left`, tone: 'low' };
+  }
+  return { available: true, known: true, label: 'In stock', tone: 'ok' };
 }
 
 function hashString(text) {
@@ -126,6 +150,7 @@ export function normalizeBook(apiBook) {
     author: authors[0] || 'Unknown author',
     authors,
     price: apiBook.price === null || apiBook.price === undefined ? null : Number(apiBook.price),
+    stock: typeof apiBook.stock === 'number' ? apiBook.stock : null,
     category: (meta.shelf_label || genre).toUpperCase(),
     genre,
     language: (apiBook.language && apiBook.language.name) || 'English',

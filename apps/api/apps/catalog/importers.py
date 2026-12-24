@@ -29,16 +29,22 @@ from apps.core.models import Language
 
 # Source catalogues (Supabase) have no price column. Books without an
 # explicit price get a stable, plausible list price derived from their slug
-# so the storefront and checkout always have a price to work with. Re-imports
-# preserve any price already stored on the book.
+# so the storefront and checkout always have a price to work with. Prices are
+# in EGP (the store currency); see migration 0003 for the one-time rescale of
+# the older USD-magnitude placeholders. Re-imports preserve any price already
+# stored on the book.
 FALLBACK_PRICE_TIERS = (
-    Decimal("29.99"),
-    Decimal("34.99"),
-    Decimal("39.99"),
-    Decimal("44.99"),
-    Decimal("49.99"),
-    Decimal("54.99"),
+    Decimal("299.99"),
+    Decimal("349.99"),
+    Decimal("399.99"),
+    Decimal("449.99"),
+    Decimal("499.99"),
+    Decimal("549.99"),
 )
+
+# Units granted to a newly imported book that has no explicit stock. Existing
+# books keep whatever stock they have (orders deplete it; admin adjusts it).
+DEFAULT_STOCK = 25
 
 
 def default_price_for(identifier):
@@ -104,6 +110,7 @@ def import_book_record(record):
     book = None
     if slug:
         book = Book.objects.filter(slug=slug).first()
+    is_new = book is None
     if book is None:
         book = Book(slug=slug or "")
 
@@ -120,6 +127,10 @@ def import_book_record(record):
         book.price = record["price"]
     elif book.price is None:
         book.price = default_price_for(slug or title)
+    if is_new and book.stock == 0:
+        # New books start with a usable stock level; existing books keep
+        # whatever they have (orders deplete it, admin adjusts it).
+        book.stock = record.get("stock", DEFAULT_STOCK)
     if record.get("page_count"):
         book.page_count = record["page_count"]
     if record.get("format"):

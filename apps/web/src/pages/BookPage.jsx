@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, Heart } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
-import { formatPrice, isUuid, normalizeReview } from '../lib/books.js';
+import { formatPrice, isUuid, normalizeReview, stockState, FREE_DELIVERY_THRESHOLD } from '../lib/books.js';
 import * as api from '../services/api.js';
 import BookCard from '../components/BookCard.jsx';
 import BookCover from '../components/BookCover.jsx';
@@ -75,6 +75,8 @@ export default function BookPage() {
   const book = activeBook;
   const isLongDescription = (book.description || '').length > 240;
   const isWished = wishlist.includes(book.id);
+  const stock = stockState(book);
+  const maxQty = stock.known && stock.available ? book.stock : 1;
   const displayReviews = [...reviews, ...exampleReviewsFor(book)];
   const displayName = user
     ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username
@@ -213,19 +215,38 @@ export default function BookPage() {
 
           <div className="font-serif text-[32px] font-semibold">{formatPrice(book.price)}</div>
 
+          {stock.known && (
+            <div
+              className={`text-[12px] font-semibold uppercase tracking-[0.06em] ${
+                stock.tone === 'out'
+                  ? 'text-[#9B3B30]'
+                  : stock.tone === 'low'
+                  ? 'text-[#B08A4F]'
+                  : 'text-[#3F6650]'
+              }`}
+            >
+              {stock.label}
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-4">
             <QuantitySelector
               qty={detailQty}
               onDecrease={() => setDetailQty((q) => Math.max(1, q - 1))}
-              onIncrease={() => setDetailQty((q) => q + 1)}
+              onIncrease={() => setDetailQty((q) => Math.min(maxQty, q + 1))}
             />
             <button
               type="button"
               onClick={() => addToBag(book.id, detailQty)}
-              className="flex-1 sm:flex-initial px-8 py-3.5 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12.5px] font-semibold uppercase tracking-[0.08em] inline-flex items-center justify-center gap-2 hover:bg-[#243A2E] transition-colors cursor-pointer"
+              disabled={!stock.available}
+              className={`flex-1 sm:flex-initial px-8 py-3.5 rounded-[3px] text-[12.5px] font-semibold uppercase tracking-[0.08em] inline-flex items-center justify-center gap-2 transition-colors ${
+                stock.available
+                  ? 'bg-[#2F4A3C] text-[#F5F0E6] hover:bg-[#243A2E] cursor-pointer'
+                  : 'bg-[#DBD1BF] text-[#8A8072] cursor-not-allowed'
+              }`}
             >
-              <span>Add to bag</span>
-              <ArrowUpRight className="w-4 h-4" />
+              <span>{stock.available ? 'Add to bag' : 'Out of stock'}</span>
+              {stock.available && <ArrowUpRight className="w-4 h-4" />}
             </button>
           </div>
 
@@ -284,8 +305,12 @@ export default function BookPage() {
           </div>
 
           <div className="text-[12px] text-[#8A8072] space-y-1 pt-1">
-            <div>In stock · Ships in 1–2 business days</div>
-            <div>Free delivery on orders over $40.</div>
+            <div>
+              {stock.available
+                ? `${stock.label} · Ships in 1–2 business days`
+                : 'Currently unavailable · Check back soon'}
+            </div>
+            <div>Free delivery on orders over {formatPrice(FREE_DELIVERY_THRESHOLD)}.</div>
           </div>
         </div>
       </div>

@@ -87,6 +87,14 @@ class Book(UUIDModel, TimestampedModel):
         choices=BookFormat.choices,
         default=BookFormat.PAPERBACK,
     )
+    # Units available for purchase. Enforced at add-to-bag and checkout, and
+    # decremented when an order is placed (restored if the payment is later
+    # cancelled/fails). 0 means out of stock.
+    stock = models.PositiveIntegerField(
+        default=0,
+        validators=[MinValueValidator(0)],
+        help_text="Units available for purchase; 0 means out of stock.",
+    )
 
     def save(self, *args, **kwargs):
         if not self.slug:

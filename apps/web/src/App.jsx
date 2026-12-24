@@ -10,6 +10,7 @@ import BagPage from './pages/BagPage.jsx';
 import CheckoutPage from './pages/CheckoutPage.jsx';
 import SignInPage from './pages/SignInPage.jsx';
 import ShelfPage from './pages/ShelfPage.jsx';
+import OrdersPage from './pages/OrdersPage.jsx';
 import ConciergePage from './pages/ConciergePage.jsx';
 
 // Thin shell: shared chrome + page switch. All state lives in StoreContext;
@@ -25,6 +26,7 @@ export default function App() {
         {page === 'home' && <HomePage />}
         {page === 'signin' && <SignInPage />}
         {page === 'shelf' && <ShelfPage />}
+        {page === 'orders' && <OrdersPage />}
         {page === 'book' && <BookPage />}
         {page === 'bag' && <BagPage />}
         {page === 'discover' && <DiscoverPage />}

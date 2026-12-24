@@ -37,45 +37,47 @@ export default function CheckoutPage() {
     setCheckoutError('');
     setSubmitting(true);
 
-    // Real API books (UUID ids) are placed through the backend `createOrder`
-    // mutation. Demo-fallback books (slug ids) — or an unreachable API — fall
-    // back to the original local-only behaviour and say so on the success
-    // screen. Card fields below are display-only and are never sent/stored.
+    // Orders are placed through the backend `createOrder` mutation, which is
+    // the authoritative check for stock, pricing, and the promo. Any failure
+    // (out of stock, unreachable API, validation) is surfaced and the bag is
+    // kept intact so the customer can correct and retry.
     const allApiBooks = visibleItems.length > 0 && visibleItems.every((i) => isUuid(i.id));
+    if (!allApiBooks) {
+      setSubmitting(false);
+      setCheckoutError('Some items in your bag cannot be ordered online. Please remove them and try again.');
+      return;
+    }
+
     let placedOrder = null;
-    if (allApiBooks) {
-      try {
-        placedOrder = await api.createOrder({
-          email: checkoutEmail,
-          firstName,
-          lastName,
-          street: apt ? `${street}, ${apt}` : street,
-          city,
-          postalCode: zip,
-          state: stateRegion,
-          country,
-          phone,
-          paymentMethod,
-          promoCode: promoApplied ? 'FOLIO10' : '',
-          items: visibleItems.map((item) => ({
-            bookId: item.id,
-            quantity: item.qty,
-          })),
-        });
-      } catch {
-        placedOrder = null;
-      }
+    try {
+      placedOrder = await api.createOrder({
+        email: checkoutEmail,
+        firstName,
+        lastName,
+        street: apt ? `${street}, ${apt}` : street,
+        city,
+        postalCode: zip,
+        state: stateRegion,
+        country,
+        phone,
+        paymentMethod,
+        promoCode: promoApplied ? 'FOLIO10' : '',
+        items: visibleItems.map((item) => ({
+          bookId: item.id,
+          quantity: item.qty,
+        })),
+      });
+    } catch (err) {
+      setSubmitting(false);
+      setCheckoutError(err.message || 'We could not place your order. Please try again.');
+      return;
     }
 
     setSubmitting(false);
     clearBag();
     setOrderPlaced(true);
     setOrderNote(
-      placedOrder
-        ? `Order #${placedOrder.id} confirmed with the Ketaby API — total ${formatPrice(
-            placedOrder.totalPrice
-          )}.`
-        : 'Placed locally — only catalogue books are recorded server-side.'
+      `Order #${placedOrder.id} confirmed — total ${formatPrice(placedOrder.totalPrice)}.`
     );
   };
 
@@ -114,19 +116,30 @@ export default function CheckoutPage() {
           </div>
           <h2 className="font-serif text-[32px] font-semibold">Your parcel is on its way.</h2>
           <p className="reading-text text-[17px] text-[#3D372E]">
-            We&apos;ve sent an order confirmation to {checkoutEmail}. Happy reading!
+            Thank you — your order is confirmed. Happy reading!
           </p>
           {orderNote && <p className="text-[12.5px] text-[#5A5347]">{orderNote}</p>}
-          <button
-            type="button"
-            onClick={() => {
-              setOrderPlaced(false);
-              navigateTo('home');
-            }}
-            className="px-6 py-3 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12.5px] font-semibold uppercase tracking-[0.08em] hover:bg-[#243A2E] transition-colors cursor-pointer"
-          >
-            Return home
-          </button>
+          <div className="flex items-center justify-center gap-3 flex-wrap">
+            {user && (
+              <button
+                type="button"
+                onClick={() => navigateTo('orders')}
+                className="px-6 py-3 rounded-[3px] border border-[#2F4A3C] text-[#2F4A3C] text-[12.5px] font-semibold uppercase tracking-[0.08em] hover:bg-[#2F4A3C] hover:text-[#F5F0E6] transition-colors cursor-pointer"
+              >
+                View your orders
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setOrderPlaced(false);
+                navigateTo('home');
+              }}
+              className="px-6 py-3 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12.5px] font-semibold uppercase tracking-[0.08em] hover:bg-[#243A2E] transition-colors cursor-pointer"
+            >
+              Return home
+            </button>
+          </div>
         </div>
       ) : visibleItems.length === 0 ? (
         <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-10 text-center space-y-4 max-w-[560px]">
