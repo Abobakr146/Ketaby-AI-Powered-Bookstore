@@ -3,6 +3,10 @@ export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      screens: {
+        // Desktop layouts engage earlier than the 1024px default.
+        lg: '900px',
+      },
       colors: {
         paper: '#F5F0E6',
         'paper-deep': '#EDE5D6',
