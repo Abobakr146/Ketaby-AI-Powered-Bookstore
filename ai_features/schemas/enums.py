@@ -4,6 +4,7 @@
 # around the codebase.
 
 from enum import Enum
+from typing import Literal
 
 
 class InteractionType(str, Enum):
@@ -49,3 +50,6 @@ class SignalType(str, Enum):
     BEHAVIORAL = "behavioral"
     PREFERENCE = "preference"
     TOP_RATED = "top_rated"
+
+
+PreferredLanguage = Literal["en", "ar"]

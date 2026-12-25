@@ -3,7 +3,7 @@
 # — this schema only answers "what is true right now", for filtering.
 
 from typing import Optional
-
+from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -22,6 +22,12 @@ class UserBookState(BaseModel):
     wishlist_added: bool = False
     #wishlist_removed: bool = False
     rating: Optional[int] = Field(default=None, ge=1, le=5)
+
+    # Reading-coach fields.
+    current_page: Optional[int] = Field(default=None, ge=0)
+    purchased_at: Optional[datetime] = None
+    last_read_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
 
     model_config = {"frozen": True}
     
