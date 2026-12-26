@@ -1,4 +1,4 @@
-"""Query embeddings for the two vector columns stored in Postgres."""  # only the question is embedded
+"""Query embeddings for the minilm vector column stored in Postgres."""  # only the question is embedded
 
 from dataclasses import dataclass  # immutable model spec
 from functools import lru_cache  # load each model once per process
@@ -23,12 +23,6 @@ _MODELS: Dict[str, ModelSpec] = {  # registry keyed by lowercase short name
         hf_id="sentence-transformers/all-MiniLM-L6-v2",
         dimension=384,  # matches embedding_minilm
         vector_column="embedding_minilm",
-    ),
-    "all-mpnet-base-v2": ModelSpec(  # optional, for comparison
-        name="all-mpnet-base-v2",
-        hf_id="sentence-transformers/all-mpnet-base-v2",
-        dimension=768,  # matches embedding_mpnet
-        vector_column="embedding_mpnet",
     ),
 }
 
