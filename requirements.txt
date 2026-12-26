@@ -14,3 +14,4 @@ langchain-openai
 kokoro
 soundfile
 numpy
+pdfplumber
