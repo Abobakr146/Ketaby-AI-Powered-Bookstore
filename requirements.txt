@@ -11,3 +11,7 @@ sentencepiece
 langgraph
 langchain-core
 langchain-openai
+kokoro
+soundfile
+numpy
+pdfplumber
