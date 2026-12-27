@@ -15,11 +15,11 @@ export default function Footer() {
               Ketaby
             </div>
             <div className="font-serif text-[18px] text-[#D8BD8A]">
-              For the love of a good book.
+              Open research, thoughtfully curated.
             </div>
             <p className="text-[13.5px] text-[#F5F0E6]/60 max-w-[260px] leading-relaxed">
-              Thoughtfully human. Intelligently matched. An independent
-              bookshop for curious readers.
+              An independent catalogue of open-access technical books in
+              manufacturing, AI, energy and sustainability.
             </p>
           </div>
 
@@ -102,8 +102,8 @@ export default function Footer() {
         </div>
 
         <div className="pt-6 border-t border-[#F5F0E6]/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12px] text-[#F5F0E6]/50">
-          <div>© 2026 Ketaby. A new chapter in book discovery.</div>
-          <div>Made for readers, by readers.</div>
+          <div>© 2026 Ketaby. Open access, curated by subject.</div>
+          <div>Made for curious minds.</div>
         </div>
       </div>
     </footer>

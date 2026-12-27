@@ -7,10 +7,12 @@ the flow — state handling, account-linking rules, and redirects — not Google
 from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
-from django.test import TestCase, override_settings
+from django.contrib import admin
+from django.contrib.auth.models import Permission
+from django.test import RequestFactory, TestCase, override_settings
 
 from apps.accounts import google as g
-from apps.accounts.models import User
+from apps.accounts.models import Address, User
 
 GOOGLE_SETTINGS = {
     "GOOGLE_CLIENT_ID": "test-client-id.apps.googleusercontent.com",
@@ -161,3 +163,27 @@ class GoogleCallbackTests(TestCase):
             f"{CALLBACK}?error=x&redirect_uri=https://evil.example"
         )
         self.assertTrue(response["Location"].startswith("http://localhost:5174/"))
+
+
+class AdminPiiGuardTests(TestCase):
+    def test_accounts_admin_is_superuser_only(self):
+        staff = User.objects.create_user(
+            username="ops", email="ops@example.com", password="secret12345",
+            is_staff=True,
+        )
+        staff.user_permissions.add(
+            *Permission.objects.filter(content_type__app_label="accounts")
+        )
+        superuser = User.objects.create_superuser(
+            username="admin", email="admin@example.com", password="secret12345"
+        )
+        request = RequestFactory().get("/admin/")
+        request.user = staff
+        for model in (User, Address):
+            model_admin = admin.site._registry[model]
+            self.assertFalse(model_admin.has_module_permission(request))
+            self.assertFalse(model_admin.has_view_permission(request))
+            self.assertFalse(model_admin.has_change_permission(request))
+        request.user = superuser
+        self.assertTrue(admin.site._registry[User].has_module_permission(request))
+

@@ -20,16 +20,15 @@ import { recommendBooks } from '../services/recommend.js';
 
 const StoreContext = createContext(null);
 
+const CART_SYNC_PENDING_KEY = 'ketaby-cart-sync-pending-v1';
+const CART_SYNC_ERROR = 'Bag saved on this device — could not sync to your account.';
+
 const INITIAL_MESSAGES = [
   {
     id: 'm1',
-    role: 'user',
-    text: 'I loved The Midnight Library. Something equally hopeful, but a little less fantastical?',
-  },
-  {
-    id: 'm2',
     role: 'assistant',
-    text: 'A story about second chances. I have just the shelf.',
+    text:
+      "I curate open-access engineering and manufacturing research. Tell me a field, method, or problem — thermal modelling, additive manufacturing, AI in production, circular economy — and I'll shortlist the closest titles.",
     books: [],
   },
 ];
@@ -53,6 +52,14 @@ function writeStored(key, value) {
   } catch {
     //Storage may be unavailable (private mode); state still works in-memory.
   }
+}
+
+function toQtyMap(items) {
+  const map = {};
+  for (const item of items) {
+    if (item.qty > 0) map[item.id] = item.qty;
+  }
+  return map;
 }
 
 export function StoreProvider({ children }) {
@@ -83,7 +90,7 @@ export function StoreProvider({ children }) {
   const [wishlist, setWishlist] = useState(() => readStored('ketaby-wishlist-v1', []));
   const [bag, setBag] = useState(() => readStored('ketaby-bag-v1', []));
   const [promoApplied, setPromoApplied] = useState(false);
-  const [discoverMoodId, setDiscoverMoodId] = useState('');
+  const [discoverShelfId, setDiscoverShelfId] = useState('');
   const [pendingSearch, setPendingSearch] = useState('');
 
   // Concierge chat (shared by the home preview and the concierge page).
@@ -96,7 +103,26 @@ export function StoreProvider({ children }) {
   const [toastMsg, setToastMsg] = useState('');
   const [journalOpen, setJournalOpen] = useState(false);
   const toastTimer = useRef(null);
+
+  // One-shot Google OAuth return params, captured before anything strips them.
+  const [authReturn] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const error = params.get('auth_error');
+    if (error) return { error };
+    return params.get('auth') === 'google' ? { google: true } : null;
+  });
   const authReturnHandled = useRef(false);
+  // False until /api/auth/me/ confirms the session cookie, so a stale user
+  // mirror in localStorage cannot trigger syncs or merges too early.
+  const [sessionChecked, setSessionChecked] = useState(false);
+
+  // Server cart sync state: `serverBagRef` is the last cart state known to be
+  // persisted, `pendingCartSync` survives reloads so unsynced local edits are
+  // pushed rather than overwritten on session restore.
+  const bagRef = useRef(bag);
+  const serverBagRef = useRef(null);
+  const pendingCartSync = useRef(readStored(CART_SYNC_PENDING_KEY, false) === true);
+  const syncQueue = useRef(Promise.resolve());
 
   const showToast = useCallback((msg) => {
     setToastMsg(msg);
@@ -104,16 +130,31 @@ export function StoreProvider({ children }) {
     toastTimer.current = setTimeout(() => setToastMsg(''), 2600);
   }, []);
 
+  const markCartSyncPending = useCallback(
+    (notify = true) => {
+      pendingCartSync.current = true;
+      writeStored(CART_SYNC_PENDING_KEY, true);
+      if (notify) showToast(CART_SYNC_ERROR);
+    },
+    [showToast]
+  );
+
+  const isSignedIn = Boolean(sessionChecked && user);
+
   // --- Catalogue loading ---------------------------------------------------
+  const refreshBooks = useCallback(async () => {
+    const apiBooks = await api.fetchBooks(100);
+    setBooks(apiBooks.map(normalizeBook));
+    setBooksSource('api');
+    setBooksLoading(false);
+    return apiBooks;
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const apiBooks = await api.fetchBooks(100);
-        if (!cancelled) {
-          setBooks(apiBooks.map(normalizeBook));
-          setBooksSource('api');
-        }
+        if (!cancelled) await refreshBooks();
       } catch {
         // API unreachable: leave the catalogue empty; the UI shows an error
         // notice instead of placeholder books.
@@ -125,7 +166,7 @@ export function StoreProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshBooks]);
 
   // --- Auth session restore -------------------------------------------------
   useEffect(() => {
@@ -136,18 +177,11 @@ export function StoreProvider({ children }) {
         if (cancelled) return;
         setUser(me);
         writeStored('ketaby-user-v1', me);
-        // Session restored: adopt the user's server cart as the working bag.
-        // (A fresh sign-in merges the guest bag instead — see signIn/register.)
-        if (me) {
-          api
-            .fetchCart()
-            .then((cart) => {
-              if (!cancelled && cart) setBag(api.cartToBag(cart));
-            })
-            .catch(() => {});
-        }
+        setSessionChecked(true);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setSessionChecked(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -190,8 +224,8 @@ export function StoreProvider({ children }) {
 
   const refreshReviews = useCallback(async () => {
     const reviews = await api.fetchMyReviews();
-    setMyReviews(reviews.map(normalizeReview));
-  }, []);
+    setMyReviews(reviews.map((r) => normalizeReview(r, user?.id)));
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user) {
@@ -274,6 +308,9 @@ export function StoreProvider({ children }) {
   useEffect(() => writeStored('ketaby-user-v1', user), [user]);
   useEffect(() => writeStored('ketaby-wishlist-v1', wishlist), [wishlist]);
   useEffect(() => writeStored('ketaby-bag-v1', bag), [bag]);
+  useEffect(() => {
+    bagRef.current = bag;
+  }, [bag]);
 
   const booksById = useMemo(() => {
     const map = {};
@@ -322,35 +359,94 @@ export function StoreProvider({ children }) {
     [page]
   );
 
-  // Google sign-in drops the browser back here after the OAuth round trip.
-  // Report the outcome once, then strip the one-shot params so a refresh
-  // doesn't replay the toast. Success waits for the session restore to land
-  // before navigating, otherwise ShelfPage would briefly show its
-  // "not signed in" state.
+  // --- Server cart sync ------------------------------------------------------
+  // Guests keep the bag in localStorage. Signed-in customers also persist it on
+  // the server (apps/api/apps/graphql/cart.py) so it survives across sessions.
+  // A fresh sign-in (email or Google) folds the guest bag in via mergeGuestBag.
+  // Diffing the local bag against the last known server cart means a later
+  // successful sync also repairs lines from earlier failed attempts.
+  const syncBagToServer = useCallback(
+    (desiredBag) => {
+      if (!isSignedIn) return Promise.resolve();
+      syncQueue.current = syncQueue.current
+        .catch(() => {})
+        .then(async () => {
+          try {
+            if (serverBagRef.current === null) {
+              const serverCart = await api.fetchCart();
+              if (!serverCart) throw new Error('No server cart');
+              serverBagRef.current = toQtyMap(api.cartToBag(serverCart));
+            }
+            const known = serverBagRef.current;
+            const desired = toQtyMap(desiredBag.filter((i) => isUuid(i.id)));
+            let failed = false;
+            for (const id of new Set([...Object.keys(known), ...Object.keys(desired)])) {
+              const target = desired[id] || 0;
+              if ((known[id] || 0) === target) continue;
+              try {
+                if (target > 0) await api.cartSetQuantity(id, target);
+                else await api.cartRemove(id);
+                if (target > 0) known[id] = target;
+                else delete known[id];
+              } catch {
+                failed = true; // leave `known` unchanged so the next sync retries
+              }
+            }
+            if (failed) {
+              markCartSyncPending();
+            } else {
+              pendingCartSync.current = false;
+              writeStored(CART_SYNC_PENDING_KEY, null);
+            }
+          } catch {
+            markCartSyncPending();
+          }
+        });
+      return syncQueue.current;
+    },
+    [isSignedIn, markCartSyncPending]
+  );
+
+  // Apply a bag change synchronously to `bagRef` as well as state, so rapid
+  // edits in the same tick don't clobber each other and the server sync always
+  // receives the latest working bag.
+  const commitLocalBag = useCallback(
+    (transform) => {
+      const nextBag =
+        typeof transform === 'function' ? transform(bagRef.current) : transform;
+      bagRef.current = nextBag;
+      setBag(nextBag);
+      syncBagToServer(nextBag);
+    },
+    [syncBagToServer]
+  );
+
+  // Session restore (not a fresh Google sign-in): adopt the user's server cart
+  // as the working bag. If this device still has unsynced local bag edits, push
+  // them instead — adopting the server cart would silently discard them.
   useEffect(() => {
-    if (authReturnHandled.current) return;
-    const params = new URLSearchParams(window.location.search);
-    const error = params.get('auth_error');
-    if (!error && params.get('auth') !== 'google') return;
-    if (!error && !user) return;
-
-    authReturnHandled.current = true;
-    params.delete('auth_error');
-    params.delete('auth');
-    const query = params.toString();
-    window.history.replaceState(
-      {},
-      '',
-      `${window.location.pathname}${query ? `?${query}` : ''}`
-    );
-
-    if (error) {
-      showToast(error);
-      return;
-    }
-    navigateTo('shelf');
-    showToast('Signed in with Google');
-  }, [user, navigateTo, showToast]);
+    if (!sessionChecked || !user || (authReturn && !authReturn.error)) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const cart = await api.fetchCart();
+        if (cancelled || !cart) return;
+        const serverBag = api.cartToBag(cart);
+        serverBagRef.current = toQtyMap(serverBag);
+        if (pendingCartSync.current) {
+          await syncBagToServer(bagRef.current);
+        } else {
+          bagRef.current = serverBag;
+          setBag(serverBag);
+        }
+      } catch {
+        if (!cancelled) markCartSyncPending();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionChecked, user?.id, authReturn, syncBagToServer, markCartSyncPending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- Bag & wishlist ---------------------------------------------------------
   const toggleWishlist = useCallback(
@@ -383,7 +479,7 @@ export function StoreProvider({ children }) {
     (id, qty = 1) => {
       const book = booksById[id];
       const maxStock = book && typeof book.stock === 'number' ? book.stock : null;
-      const existing = bag.find((i) => i.id === id);
+      const existing = bagRef.current.find((i) => i.id === id);
       const currentQty = existing ? existing.qty : 0;
 
       // Out of stock, or already holding every available unit.
@@ -397,36 +493,22 @@ export function StoreProvider({ children }) {
       const capped = maxStock !== null && targetQty > maxStock;
       if (capped) targetQty = maxStock;
 
-      setBag((prev) => {
-        const ex = prev.find((i) => i.id === id);
-        if (ex) {
-          return prev.map((i) => (i.id === id ? { ...i, qty: targetQty } : i));
-        }
-        return [...prev, { id, qty: targetQty }];
-      });
+      commitLocalBag((prev) =>
+        prev.some((i) => i.id === id)
+          ? prev.map((i) => (i.id === id ? { ...i, qty: targetQty } : i))
+          : [...prev, { id, qty: targetQty }]
+      );
       showToast(capped ? `Only ${maxStock} available — added all we can` : 'Added to your bag');
-      // Keep the signed-in user's server cart in sync (best-effort; the local
-      // bag stays the working copy and checkout is authoritative).
-      if (user && isUuid(id)) {
-        api.cartSetQuantity(id, targetQty).catch(() => {});
-      }
     },
-    [showToast, booksById, bag, user]
+    [showToast, booksById, commitLocalBag]
   );
 
   const updateBagQty = useCallback(
     (id, delta) => {
       const book = booksById[id];
       const maxStock = book && typeof book.stock === 'number' ? book.stock : null;
-      // Target quantity for this change (used for the server sync too).
-      const item = bag.find((i) => i.id === id);
-      let targetQty = 0;
-      if (item) {
-        targetQty = item.qty + delta;
-        if (maxStock !== null) targetQty = Math.min(targetQty, maxStock);
-        if (targetQty < 1) targetQty = 0;
-      }
-      setBag((prev) =>
+      if (!bagRef.current.some((i) => i.id === id)) return;
+      commitLocalBag((prev) =>
         prev
           .map((i) => {
             if (i.id !== id) return i;
@@ -436,98 +518,140 @@ export function StoreProvider({ children }) {
           })
           .filter((i) => i.qty > 0)
       );
-      if (user && isUuid(id) && item) {
-        const sync =
-          targetQty > 0 ? api.cartSetQuantity(id, targetQty) : api.cartRemove(id);
-        sync.catch(() => {});
-      }
     },
-    [bag, booksById, user]
+    [booksById, commitLocalBag]
   );
 
   const removeFromBag = useCallback(
-    (id) => {
-      setBag((prev) => prev.filter((i) => i.id !== id));
-      if (user && isUuid(id)) {
-        api.cartRemove(id).catch(() => {});
-      }
-    },
-    [user]
+    (id) => commitLocalBag((prev) => prev.filter((i) => i.id !== id)),
+    [commitLocalBag]
   );
 
-  const clearBag = useCallback(() => {
-    setBag([]);
-    if (user) {
-      api.cartClear().catch(() => {});
-    }
-  }, [user]);
+  const clearBag = useCallback(() => commitLocalBag([]), [commitLocalBag]);
 
   // --- Auth ---------------------------------------------------------------------
   // Guest wishlist (localStorage) -> backend reading list, best-effort:
   // only API-book ids with no existing entry are added as want_to_read.
   const mergeGuestWishlist = useCallback(async () => {
     const guestIds = readStored('ketaby-wishlist-v1', []).filter(isUuid);
-    if (guestIds.length === 0) return;
+    if (guestIds.length === 0) return true;
     try {
       const entries = await api.fetchReadingList();
       const known = new Set(entries.map((e) => e.book.id));
+      let failed = 0;
       for (const id of guestIds) {
-        if (!known.has(id)) {
-          await api.setReadingStatus(id, 'want_to_read').catch(() => {});
+        if (known.has(id)) continue;
+        try {
+          await api.setReadingStatus(id, 'want_to_read');
+        } catch {
+          failed += 1; // guest heart stays in localStorage, not lost
         }
       }
       await refreshReadingList();
+      return failed === 0;
     } catch {
-      // Offline/API error: guest wishlist remains local-only.
+      // Guest hearts stay in localStorage; mergeGuestData reports the failure.
+      return false;
     }
   }, [refreshReadingList]);
 
-  // --- Server cart sync ------------------------------------------------------
-  // Guests keep the bag in localStorage. Signed-in customers also persist it on
-  // the server (apps/api/apps/graphql/cart.py) so it survives across sessions.
-  // Session-restore hydration lives in the fetchMe effect above; a fresh sign-in
-  // folds the guest bag in via mergeGuestBag below.
-
-  // Fold the guest localStorage bag into the server cart (on sign-in), then
-  // adopt the merged server cart as the working bag.
+  // Fold the guest localStorage bag into the server cart, then adopt the merged
+  // server cart as the working bag. On failure, keep the local bag and mark it
+  // unsynced so the next sync attempt repairs the server cart.
   const mergeGuestBag = useCallback(async () => {
     const guestItems = readStored('ketaby-bag-v1', [])
-      .filter((i) => isUuid(i.id))
+      .filter((i) => isUuid(i.id) && i.qty > 0)
       .map((i) => ({ bookId: i.id, quantity: i.qty }));
     try {
       const cart =
         guestItems.length > 0
           ? await api.cartMerge(guestItems)
           : await api.fetchCart();
-      if (cart) setBag(api.cartToBag(cart));
+      if (!cart) throw new Error('No server cart');
+      const mergedBag = api.cartToBag(cart);
+      bagRef.current = mergedBag;
+      setBag(mergedBag);
+      serverBagRef.current = toQtyMap(mergedBag);
+      pendingCartSync.current = false;
+      writeStored(CART_SYNC_PENDING_KEY, null);
+      return true;
     } catch {
-      // Merge failed: the local bag is untouched and will retry next sign-in.
+      markCartSyncPending(false);
+      return false;
     }
-  }, []);
+  }, [markCartSyncPending]);
 
+  const mergeGuestData = useCallback(async () => {
+    const [wishlistOk, bagOk] = await Promise.all([mergeGuestWishlist(), mergeGuestBag()]);
+    if (!wishlistOk || !bagOk) {
+      // One tick later than the caller's welcome/sign-in toast so the warning
+      // about unsynced guest data is never hidden.
+      setTimeout(
+        () =>
+          showToast(
+            'Signed in — some guest items stayed on this device and could not sync yet.'
+          ),
+        0
+      );
+    }
+    return [wishlistOk, bagOk];
+  }, [mergeGuestWishlist, mergeGuestBag, showToast]);
+
+  // Google sign-in drops the browser back here after the OAuth round trip.
+  // Wait for /api/auth/me/ so the new session is confirmed, then fold the guest
+  // bag/wishlist into the account before navigating (the session-restore
+  // hydration above deliberately skips this return). Report the outcome once
+  // and strip the one-shot params so a refresh doesn't replay the toast.
+  useEffect(() => {
+    if (!authReturn || !sessionChecked || authReturnHandled.current) return;
+    authReturnHandled.current = true;
+    const params = new URLSearchParams(window.location.search);
+    params.delete('auth_error');
+    params.delete('auth');
+    const query = params.toString();
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}`
+    );
+
+    if (authReturn.error) {
+      showToast(authReturn.error);
+      return;
+    }
+    if (!user) {
+      showToast('Google sign-in did not establish a session — please try again.');
+      return;
+    }
+    (async () => {
+      const [wishlistOk, bagOk] = await mergeGuestData();
+      navigateTo('shelf');
+      if (wishlistOk && bagOk) showToast('Signed in with Google');
+    })();
+  }, [authReturn, sessionChecked, user, navigateTo, showToast, mergeGuestData]);
 
   const signIn = useCallback(
     async (email, password) => {
       const signedInUser = await api.signIn(email, password);
       setUser(signedInUser);
-      mergeGuestWishlist();
-      // Fold the guest bag into the server cart before resolving so the bag is
-      // ready when the caller navigates away.
-      await mergeGuestBag();
+      serverBagRef.current = null;
+      // Fold the guest bag/wishlist into the new account before resolving so
+      // they are ready when the caller navigates away.
+      await mergeGuestData();
       return signedInUser;
     },
-    [mergeGuestWishlist, mergeGuestBag]
+    [mergeGuestData]
   );
 
   const register = useCallback(
     async (payload) => {
       const registeredUser = await api.register(payload);
       setUser(registeredUser);
-      mergeGuestWishlist();
-      await mergeGuestBag();
+      serverBagRef.current = null;
+      await mergeGuestData();
       return registeredUser;
     },
-    [mergeGuestWishlist, mergeGuestBag]
+    [mergeGuestData]
   );
 
   const signOut = useCallback(async () => {
@@ -537,6 +661,9 @@ export function StoreProvider({ children }) {
       // Cookie may already be gone; still clear local state.
     }
     setUser(null);
+    serverBagRef.current = null;
+    pendingCartSync.current = false;
+    writeStored(CART_SYNC_PENDING_KEY, null);
   }, []);
 
   // --- Concierge ------------------------------------------------------------------
@@ -544,7 +671,7 @@ export function StoreProvider({ children }) {
     (textOverride = null) => {
       const trimmed = (textOverride !== null ? textOverride : chatInput).trim();
       if (!trimmed) return;
-      const { reply, books: recommendations } = recommendBooks(books, trimmed);
+      const { reply, books: recommendations, matchedTerm } = recommendBooks(books, trimmed);
       setMessages((prev) => [
         ...prev,
         { id: `u-${Date.now()}`, role: 'user', text: trimmed },
@@ -559,6 +686,7 @@ export function StoreProvider({ children }) {
             role: 'assistant',
             text: reply,
             books: recommendations,
+            matchedTerm,
           },
         ]);
         setIsTyping(false);
@@ -579,6 +707,7 @@ export function StoreProvider({ children }) {
     booksById,
     booksSource,
     booksLoading,
+    refreshBooks,
     user,
     signIn,
     register,
@@ -601,8 +730,8 @@ export function StoreProvider({ children }) {
     promoApplied,
     setPromoApplied,
     totals,
-    discoverMoodId,
-    setDiscoverMoodId,
+    discoverShelfId,
+    setDiscoverShelfId,
     pendingSearch,
     setPendingSearch,
     messages,

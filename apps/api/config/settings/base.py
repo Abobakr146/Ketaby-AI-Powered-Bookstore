@@ -5,7 +5,11 @@ from urllib.parse import urlparse
 try:
     from dotenv import load_dotenv
 
-    load_dotenv(Path(__file__).resolve().parent.parent.parent / ".env")
+    _api_env_dir = Path(__file__).resolve().parent.parent.parent
+    load_dotenv(_api_env_dir / ".env")
+    # Repo-root .env provides shared secrets (e.g. GEMINI_API_KEY) without
+    # overriding anything already set in apps/api/.env.
+    load_dotenv(_api_env_dir.parent.parent / ".env")
 except ImportError:  # pragma: no cover - dotenv is in requirements.txt
     pass
 
@@ -13,12 +17,18 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 
+# Automatic review moderation via ai_features/comments_moderation. Set to 0
+# to skip screening and publish reviews immediately (e.g. offline dev).
+REVIEW_MODERATION_ENABLED = os.environ.get(
+    "REVIEW_MODERATION_ENABLED", "1"
+).strip().lower() not in ("0", "false", "no", "off")
+
 DEBUG = False
 
 ALLOWED_HOSTS = []
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
+    'apps.core.admin_config.KetabyAdminConfig',  # django.contrib.admin + KetabyAdminSite
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
@@ -66,10 +76,22 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
-# Local dev defaults to SQLite. Set DATABASE_URL to use Postgres instead,
-# e.g. the Supabase connection string:
-# postgresql://postgres:<password>@db.klqxfvepuhawgicowoso.supabase.co:5432/postgres
-_database_url = os.environ.get("DATABASE_URL", "")
+# Choose the API's Postgres with DB_TARGET in apps/api/.env:
+#   docker   -> DATABASE_URL_DOCKER (local Docker Postgres from docker-compose.yml)
+#   supabase -> SUPABASE_DATABASE_URL
+# With no DB_TARGET, a bare DATABASE_URL (or SQLite) is used as before.
+_db_target = os.environ.get("DB_TARGET", "").strip().lower()
+if _db_target == "docker":
+    _database_url = os.environ.get("DATABASE_URL_DOCKER", "")
+elif _db_target == "supabase":
+    _database_url = os.environ.get("SUPABASE_DATABASE_URL", "")
+elif _db_target:
+    raise ValueError(
+        f"Unknown DB_TARGET={_db_target!r}; expected 'docker' or 'supabase'."
+    )
+else:
+    _database_url = os.environ.get("DATABASE_URL", "")
+
 if _database_url:
     _parsed = urlparse(_database_url)
     DATABASES = {
@@ -150,6 +172,7 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 STATICFILES_DIRS = [BASE_DIR / 'app' / 'static']
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = 'media/'
 

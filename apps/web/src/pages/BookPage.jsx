@@ -1,14 +1,21 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, Heart } from 'lucide-react';
+import { ArrowUpRight, Download, Heart, Flag, Pencil, ThumbsUp, Trash2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
-import { formatPrice, isUuid, normalizeReview, stockState, FREE_DELIVERY_THRESHOLD } from '../lib/books.js';
+import {
+  formatPrice,
+  isUuid,
+  normalizeReview,
+  relatedBooksFor,
+  stockState,
+  FREE_DELIVERY_THRESHOLD,
+} from '../lib/books.js';
 import * as api from '../services/api.js';
 import BookCard from '../components/BookCard.jsx';
 import BookCover from '../components/BookCover.jsx';
 import QuantitySelector from '../components/QuantitySelector.jsx';
+import RatingSummary from '../components/RatingSummary.jsx';
 import ReviewModal from '../components/ReviewModal.jsx';
 import Stars from '../components/Stars.jsx';
-import { exampleReviewsFor } from '../data/exampleReviews.js';
 
 export default function BookPage() {
   const {
@@ -26,34 +33,73 @@ export default function BookPage() {
     setBookStatus,
     clearBookStatus,
     refreshReviews,
+    refreshBooks,
+    myReviews,
   } = useStore();
   const [detailQty, setDetailQty] = useState(1);
   const [reviews, setReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [ratingFilter, setRatingFilter] = useState(null);
+  const [reviewSort, setReviewSort] = useState('newest');
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [editingReview, setEditingReview] = useState(null);
+  const [reviewError, setReviewError] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
 
+  // Reset per-book UI state when navigating to another title.
   useEffect(() => {
     setDetailQty(1);
     setReviewModalOpen(false);
+    setEditingReview(null);
+    setReviewError('');
     setDescriptionExpanded(false);
+    setRatingFilter(null);
+    setReviewSort('newest');
+  }, [activeBookId]);
+
+  const loadReviews = async (bookId, options = {}) => {
+    const { rating = ratingFilter, sort = reviewSort } = options;
+    if (!bookId || !isUuid(bookId)) {
+      setReviews([]);
+      setReviewsLoading(false);
+      return;
+    }
+    setReviewsLoading(true);
+    try {
+      const apiReviews = await api.fetchReviews(bookId, { rating, sort });
+      setReviews(apiReviews.map((r) => normalizeReview(r, user?.id)));
+    } catch {
+      setReviews([]);
+    } finally {
+      setReviewsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
     if (!activeBook || !isUuid(activeBook.id)) {
       setReviews([]);
+      setReviewsLoading(false);
       return undefined;
     }
-    let cancelled = false;
+    setReviewsLoading(true);
     api
-      .fetchReviews(activeBook.id)
+      .fetchReviews(activeBook.id, { rating: ratingFilter, sort: reviewSort })
       .then((apiReviews) => {
-        if (!cancelled) setReviews(apiReviews.map(normalizeReview));
+        if (!cancelled) setReviews(apiReviews.map((r) => normalizeReview(r, user?.id)));
       })
       .catch(() => {
         if (!cancelled) setReviews([]);
+      })
+      .finally(() => {
+        if (!cancelled) setReviewsLoading(false);
       });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeBookId]);
+  }, [activeBookId, ratingFilter, reviewSort, user?.id]);
 
   if (!activeBook) {
     return (
@@ -77,35 +123,99 @@ export default function BookPage() {
   const isWished = wishlist.includes(book.id);
   const stock = stockState(book);
   const maxQty = stock.known && stock.available ? book.stock : 1;
-  const displayReviews = [...reviews, ...exampleReviewsFor(book)];
-  const displayName = user
-    ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username
-    : 'Reader';
+  const myReview = user
+    ? myReviews.find((r) => String(r.bookId) === String(book.id))
+    : null;
 
-  const submitReview = async (text) => {
-    // Reviews are real backend records: publishing requires a signed-in
-    // session (and an API book). Signed-out clicks go to sign-in instead
-    // of faking a local-only review.
+  const openWriteModal = () => {
     if (!user || !isUuid(book.id)) {
       showToast('Sign in to publish a review.');
       navigateTo('signin');
       return;
     }
-    const localReview = {
-      id: `r-${Date.now()}`,
-      author: displayName,
-      badge: 'Verified reader',
-      rating: 5,
-      quote: text,
-    };
-    setReviews((prev) => [localReview, ...prev]);
+    setEditingReview(myReview || null);
+    setReviewError('');
+    setReviewModalOpen(true);
+  };
+
+  const submitReview = async ({ rating, title, body }) => {
+    if (!user || !isUuid(book.id)) {
+      setReviewError('Sign in to publish a review.');
+      return;
+    }
+    const wasEditing = Boolean(editingReview);
+    setReviewSubmitting(true);
+    setReviewError('');
     try {
-      await api.createReview(book.id, 5, book.title, text);
-      refreshReviews().catch(() => {});
-      showToast('Review published');
-    } catch {
-      setReviews((prev) => prev.filter((r) => r.id !== localReview.id));
-      showToast('Could not publish your review — please try again.');
+      const saved = editingReview
+        ? await api.updateReview(editingReview.id, rating, title, body)
+        : await api.createReview(book.id, rating, title, body);
+      setReviewModalOpen(false);
+      setEditingReview(null);
+      setRatingFilter(null);
+      await Promise.allSettled([refreshBooks(), refreshReviews(), loadReviews(book.id, { rating: null })]);
+      const status = saved?.status || 'PUBLISHED';
+      if (status === 'PENDING') {
+        showToast(wasEditing ? 'Review updated — sent for moderation' : 'Review sent for moderation');
+      } else if (status === 'REJECTED') {
+        showToast('Review not published — please revise it');
+      } else {
+        showToast(wasEditing ? 'Review updated' : 'Review published');
+      }
+    } catch (err) {
+      setReviewError(err.message || 'Could not publish your review — please try again.');
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
+
+  const handleDeleteReview = async () => {
+    if (!myReview || !window.confirm('Delete your review of this book?')) return;
+    try {
+      await api.deleteReview(myReview.id);
+      await Promise.allSettled([refreshBooks(), refreshReviews(), loadReviews(book.id)]);
+      showToast('Review deleted');
+    } catch (err) {
+      showToast(err.message || 'Could not delete your review.');
+    }
+  };
+
+  const handleReportReview = async (review) => {
+    if (!user) {
+      showToast('Sign in to report a review.');
+      navigateTo('signin');
+      return;
+    }
+    try {
+      await api.reportReview(review.id, 'Reported by reader');
+      await Promise.allSettled([refreshBooks(), loadReviews(book.id)]);
+      showToast('Review sent to moderation');
+    } catch (err) {
+      showToast(err.message || 'Could not report this review.');
+    }
+  };
+
+  const handleToggleHelpful = async (review) => {
+    if (!user) {
+      showToast('Sign in to mark a review as helpful.');
+      navigateTo('signin');
+      return;
+    }
+    try {
+      const result = await api.toggleReviewHelpful(review.id);
+      setReviews((prev) =>
+        prev.map((r) =>
+          r.id === review.id
+            ? {
+                ...r,
+                helpfulCount: result.helpfulCount,
+                viewerMarkedHelpful: result.markedHelpful,
+              }
+            : r
+        )
+      );
+    } catch (err) {
+      showToast(err.message || 'Could not update your vote.');
     }
   };
 
@@ -172,8 +282,8 @@ export default function BookPage() {
           </div>
           <div className="flex items-center gap-2 text-[13px]">
             <Stars rating={book.rating} sizeClass="w-4 h-4" />
-            <span className="font-semibold">{book.rating ?? '—'}</span>
-            <span className="text-[#8A8072]">· {book.reviewCount} reader reviews</span>
+            <span className="font-semibold">{book.rating !== null ? book.rating.toFixed(1) : '—'}</span>
+            <span className="text-[#8A8072]">· {book.reviewCount} reader {book.reviewCount === 1 ? 'review' : 'reviews'}</span>
           </div>
 
           <div className="max-w-[560px] space-y-2">
@@ -206,9 +316,15 @@ export default function BookPage() {
               <div className="text-[14px] font-medium mt-1.5">{book.format}</div>
             </div>
             <div>
-              <div className="eyebrow text-[9.5px] text-[#8A8072]">Length</div>
-              <div className="text-[14px] font-medium mt-1.5">
-                {book.pages ? `${book.pages} pages` : '—'}
+              <div className="eyebrow text-[9.5px] text-[#8A8072]">Subjects</div>
+              <div className="text-[14px] font-medium mt-1.5" title={(book.subjects || []).join(', ')}>
+                {book.genre || (book.subjects || [])[0] || '—'}
+                {(book.subjects || []).length > 1 && (
+                  <span className="text-[12px] text-[#8A8072]">
+                    {' '}
+                    +{book.subjects.length - 1}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -249,6 +365,18 @@ export default function BookPage() {
               {stock.available && <ArrowUpRight className="w-4 h-4" />}
             </button>
           </div>
+
+          {book.pdfUrl && (
+            <a
+              href={book.pdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#2F4A3C] underline decoration-[#2F4A3C]/30 underline-offset-[5px] hover:text-[#243A2E]"
+            >
+              <Download className="w-4 h-4" />
+              <span>Download PDF{book.pdfSize ? ` · ${book.pdfSize}` : ''}</span>
+            </a>
+          )}
 
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-3">
@@ -302,6 +430,21 @@ export default function BookPage() {
                 )}
               </div>
             )}
+
+            {user && myStatus === 'read' && !myReview && (
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#D5DED2] border border-[#2F4A3C]/15 rounded-[4px] px-4 py-3">
+                <span className="text-[13px] text-[#3D372E]">
+                  Finished this book? Leave a note for the next reader.
+                </span>
+                <button
+                  type="button"
+                  onClick={openWriteModal}
+                  className="text-[11.5px] font-semibold uppercase tracking-[0.07em] text-[#2F4A3C] underline decoration-[#2F4A3C]/30 underline-offset-[4px] hover:decoration-[#2F4A3C] cursor-pointer"
+                >
+                  Write a review ↗
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="text-[12px] text-[#8A8072] space-y-1 pt-1">
@@ -322,6 +465,12 @@ export default function BookPage() {
           <div className="text-[12px] text-[#8A8072] pt-2 space-y-1">
             {book.publisher && <div>{book.publisher}</div>}
             {book.isbn && <div>{book.isbn}</div>}
+            {book.subjects && book.subjects.length > 0 && (
+              <div className="pt-2">
+                <div className="eyebrow text-[9.5px] mb-1">Subjects</div>
+                <div className="leading-relaxed">{book.subjects.join(' · ')}</div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -338,7 +487,7 @@ export default function BookPage() {
             }}
             className="inline-flex items-center gap-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#2F4A3C] underline decoration-[#2F4A3C]/30 underline-offset-[5px] hover:decoration-[#2F4A3C] cursor-pointer"
           >
-            <span>Explore all books by {book.author.split(' ')[0]}</span>
+            <span>Explore all books by {book.author}</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -346,55 +495,157 @@ export default function BookPage() {
 
       <div className="space-y-6">
         <div>
-          <h2 className="font-serif text-[28px] font-semibold">Stay on this shelf.</h2>
+          <h2 className="font-serif text-[28px] font-semibold">Related research</h2>
           <p className="reading-text text-[16px] text-[#5A5347] mt-1">
-            More by {book.author}, plus reflective reads from the same shelf.
+            Other open-access titles in related fields.
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-7">
-          {books
-            .filter((b) => b.id !== book.id)
-            .slice(0, 4)
-            .map((related) => (
-              <BookCard key={related.id} book={related} />
-            ))}
+          {relatedBooksFor(book, books).map((related) => (
+            <BookCard key={related.id} book={related} />
+          ))}
         </div>
       </div>
 
-      <div className="space-y-7">
+      <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="font-serif text-[28px] font-semibold">A conversation between readers.</h2>
+          <div>
+            <h2 className="font-serif text-[28px] font-semibold">A conversation between readers.</h2>
+            <p className="reading-text text-[15px] text-[#5A5347] mt-1">
+              Real notes from Ketaby readers. One review per reader per book.
+            </p>
+          </div>
           <button
             type="button"
-            onClick={() => setReviewModalOpen(true)}
+            onClick={openWriteModal}
             className="px-5 py-2.5 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12px] font-semibold uppercase tracking-[0.07em] inline-flex items-center gap-1.5 hover:bg-[#243A2E] transition-colors cursor-pointer"
           >
-            <span>Write a review</span>
+            <span>{myReview ? 'Edit your review' : 'Write a review'}</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </button>
         </div>
-        {displayReviews.length === 0 ? (
-          <p className="reading-text text-[16px] text-[#8A8072]">
-            No reader notes yet — be the first to share what stayed with you.
-          </p>
+
+        <RatingSummary
+          summary={book.ratingSummary}
+          activeRating={ratingFilter}
+          onSelectRating={setRatingFilter}
+        />
+
+        {myReview && myReview.status === 'PENDING' && (
+          <div className="bg-[#F3E9D2] border border-[#8A6D1F]/25 rounded-[4px] px-5 py-3 text-[13px] text-[#6D5417]">
+            Your review is currently in the moderation queue and isn&apos;t publicly visible.
+          </div>
+        )}
+        {myReview && myReview.status === 'REJECTED' && (
+          <div className="bg-[#F6E3DC] border border-[#C98B7B]/50 rounded-[4px] px-5 py-3 text-[13px] text-[#9B3B30]">
+            Your review wasn&apos;t published because it didn&apos;t meet our community guidelines. You can edit and resubmit it.
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 text-[12.5px]">
+          <span className="text-[#5A5347]">
+            {ratingFilter ? `Showing ${ratingFilter}★ reviews` : 'All reader reviews'}
+          </span>
+          <label className="inline-flex items-center gap-2">
+            <span className="text-[#8A8072]">Sort:</span>
+            <select
+              value={reviewSort}
+              onChange={(e) => setReviewSort(e.target.value)}
+              className="bg-transparent font-semibold outline-none cursor-pointer"
+            >
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="highest">Highest rated</option>
+              <option value="lowest">Lowest rated</option>
+              <option value="helpful">Most helpful</option>
+            </select>
+          </label>
+        </div>
+
+        {reviewsLoading ? (
+          <p className="reading-text text-[15px] text-[#8A8072]">Loading reader reviews…</p>
+        ) : reviews.length === 0 ? (
+          // RatingSummary already displays the zero-review message; only show a
+          // separate note when a specific star filter has no matches.
+          ratingFilter ? (
+            <p className="reading-text text-[16px] text-[#8A8072]">
+              No {ratingFilter}★ reviews yet.
+            </p>
+          ) : null
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {displayReviews.map((rev) => (
-              <div
+            {reviews.map((rev) => (
+              <article
                 key={rev.id}
                 className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-6 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3">
-                  <Stars rating={rev.rating} />
+                  <div className="flex items-center justify-between gap-2">
+                    <Stars rating={rev.rating} />
+                    {rev.badge && (
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#2F4A3C] bg-[#D5DED2] px-2 py-1 rounded-[3px]">
+                        {rev.badge}
+                      </span>
+                    )}
+                  </div>
                   {rev.title && (
                     <h3 className="font-serif text-[17px] font-semibold leading-snug">{rev.title}</h3>
                   )}
                   <p className="reading-text text-[16px] leading-[1.65] text-[#3D372E]">{rev.quote}</p>
                 </div>
-                <div className="text-[11.5px] text-[#8A8072]">
-                  {rev.author} · {rev.badge}
+                <div className="text-[11.5px] text-[#8A8072] space-y-2">
+                  <div>
+                    {rev.author}
+                    {rev.createdAt && ` · ${new Date(rev.createdAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}`}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleHelpful(rev)}
+                      aria-pressed={rev.viewerMarkedHelpful}
+                      className={`inline-flex items-center gap-1 font-semibold cursor-pointer transition-colors ${
+                        rev.viewerMarkedHelpful
+                          ? 'text-[#2F4A3C]'
+                          : 'hover:text-[#2F4A3C]'
+                      }`}
+                    >
+                      <ThumbsUp className={`w-3 h-3 ${rev.viewerMarkedHelpful ? 'fill-[#2F4A3C]' : ''}`} />
+                      Helpful{rev.helpfulCount > 0 ? ` (${rev.helpfulCount})` : ''}
+                    </button>
+                    {rev.isMine && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingReview(rev);
+                            setReviewError('');
+                            setReviewModalOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1 font-semibold text-[#2F4A3C] hover:underline cursor-pointer"
+                        >
+                          <Pencil className="w-3 h-3" /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleDeleteReview}
+                          className="inline-flex items-center gap-1 font-semibold text-[#9B3B30] hover:underline cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" /> Delete
+                        </button>
+                      </>
+                    )}
+                    {user && !rev.isMine && (
+                      <button
+                        type="button"
+                        onClick={() => handleReportReview(rev)}
+                        className="inline-flex items-center gap-1 hover:text-[#9B3B30] cursor-pointer"
+                      >
+                        <Flag className="w-3 h-3" /> Report
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         )}
@@ -402,8 +653,16 @@ export default function BookPage() {
 
       <ReviewModal
         open={reviewModalOpen}
-        onClose={() => setReviewModalOpen(false)}
+        bookTitle={book.title}
+        initialReview={editingReview}
         onSubmit={submitReview}
+        onClose={() => {
+          setReviewModalOpen(false);
+          setEditingReview(null);
+          setReviewError('');
+        }}
+        error={reviewError}
+        submitting={reviewSubmitting}
       />
     </section>
   );

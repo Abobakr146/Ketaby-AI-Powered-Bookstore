@@ -4,6 +4,8 @@ import { useStore } from '../context/StoreContext.jsx';
 import { formatPrice, stockState, FREE_DELIVERY_THRESHOLD } from '../lib/books.js';
 import BookCover from '../components/BookCover.jsx';
 
+const PROMO_CODE = 'FOLIO10';
+
 export default function BagPage() {
   const {
     bag,
@@ -18,6 +20,7 @@ export default function BagPage() {
     showToast,
   } = useStore();
   const [promoCode, setPromoCode] = useState('');
+  const [promoError, setPromoError] = useState('');
   const [isGiftOrder, setIsGiftOrder] = useState(false);
 
   const visibleItems = bag.filter((item) => booksById[item.id]);
@@ -207,30 +210,49 @@ export default function BagPage() {
               )}
             </div>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (promoCode.trim()) {
+            <div className="space-y-2">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  // Must mirror the server's promo rule (FOLIO10 = 10% off
+                  // subtotal); otherwise the bag total and the charged total
+                  // would disagree at checkout.
+                  const entered = promoCode.trim().toUpperCase();
+                  if (entered !== PROMO_CODE) {
+                    setPromoApplied(false);
+                    setPromoError(entered ? 'Invalid promo code.' : 'Enter a promo code.');
+                    return;
+                  }
+                  setPromoError('');
                   setPromoApplied(true);
                   showToast('10% reader discount applied');
-                }
-              }}
-              className="flex items-center bg-[#FCFAF5] rounded-[3px] border border-[#26231D]/20 px-4 py-2.5 focus-within:border-[#2F4A3C] transition-colors"
-            >
-              <input
-                type="text"
-                value={promoCode}
-                onChange={(e) => setPromoCode(e.target.value)}
-                placeholder="Promo code"
-                className="flex-1 text-[13px] bg-transparent outline-none min-w-0"
-              />
-              <button
-                type="submit"
-                className="text-[11.5px] font-semibold uppercase tracking-[0.07em] text-[#2F4A3C] cursor-pointer"
+                }}
+                className="flex items-center bg-[#FCFAF5] rounded-[3px] border border-[#26231D]/20 px-4 py-2.5 focus-within:border-[#2F4A3C] transition-colors"
               >
-                Apply
-              </button>
-            </form>
+                <input
+                  type="text"
+                  value={promoCode}
+                  onChange={(e) => {
+                    setPromoCode(e.target.value);
+                    if (promoError) setPromoError('');
+                  }}
+                  aria-invalid={Boolean(promoError)}
+                  placeholder="Promo code"
+                  className="flex-1 text-[13px] bg-transparent outline-none min-w-0"
+                />
+                <button
+                  type="submit"
+                  className="text-[11.5px] font-semibold uppercase tracking-[0.07em] text-[#2F4A3C] cursor-pointer"
+                >
+                  Apply
+                </button>
+              </form>
+              {promoError && (
+                <p role="alert" className="text-[12px] text-[#9B3B30]">
+                  {promoError}
+                </p>
+              )}
+            </div>
 
             <div className="pt-4 border-t border-[#26231D]/15 flex justify-between items-baseline">
               <span className="font-serif text-[19px] font-semibold">Total</span>

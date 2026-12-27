@@ -44,11 +44,14 @@ docker compose up -d db        # Postgres 16 on 127.0.0.1:5433 (volume: ketaby_p
 the host. Point Django at it via `apps/api/.env`:
 
 ```
-DATABASE_URL=postgresql://ketaby:ketaby@127.0.0.1:5433/ketaby
+DB_TARGET=docker
+DATABASE_URL_DOCKER=postgresql://ketaby:ketaby@127.0.0.1:5433/ketaby
 ```
 
-(credentials are local-dev defaults — override with `POSTGRES_*` env vars
-when running Compose and update `DATABASE_URL` to match).
+Set `DB_TARGET=supabase` (with `SUPABASE_DATABASE_URL` in `apps/api/.env`)
+to point the API at Supabase instead. Credentials above are local-dev defaults
+— override with `POSTGRES_*` env vars when running Compose and update
+`DATABASE_URL_DOCKER` to match.
 
 ### Backend (apps/api)
 
@@ -63,9 +66,9 @@ python manage.py import_books_from_csv    # 10 books from the Supabase CSV expor
 python manage.py runserver 127.0.0.1:8000
 ```
 
-Without `DATABASE_URL` the API uses SQLite (`apps/api/db.sqlite3`). Set
-`DATABASE_URL` in `apps/api/.env` to use Postgres (Docker above, or
-Supabase) instead. `DJANGO_SECRET_KEY` is required outside dev
+`DB_TARGET` in `apps/api/.env` picks the Postgres (`docker` or `supabase`);
+with `DB_TARGET` unset the API uses `DATABASE_URL` if set, otherwise SQLite
+(`apps/api/db.sqlite3`). `DJANGO_SECRET_KEY` is required outside dev
 (`config/settings/dev.py` — the default used by `manage.py` — provides an
 insecure dev fallback). Verified setup: Docker Postgres with the 10
 Supabase-imported books, API on `:8000`.
@@ -86,8 +89,8 @@ SUPABASE_DATABASE_URL='postgresql://postgres:<password>@db.klqxfvepuhawgicowoso.
 This reads `public.books` and upserts each book into the Django catalog
 (title, description, authors, topics/related subjects as categories,
 source average rating/count in `meta_data`). It is idempotent (matched by
-the deterministic slug `supabase-<book_id>`). If `DATABASE_URL` points at
-the same Supabase Postgres, the import writes `catalog_*` tables in that
+the deterministic slug `supabase-<book_id>`). If `DB_TARGET=supabase`, the
+import writes `catalog_*` tables in that
 database. The command refuses placeholder passwords (`[YOUR-PASSWORD]`).
 Put `SUPABASE_DATABASE_URL=...` in `apps/api/.env` (git-ignored — never in
 the tracked `.env.example`) and the command picks it up automatically.
@@ -117,6 +120,26 @@ admin / the DB.
 > `import_books_from_csv` imports the cached export
 > (`data/etl/books_database_csv_etl/results/books_database.csv`, 10 books).
 
+### Import PDFs and covers from Backblaze B2
+
+The private bucket `ketaby-ai-bookstore` holds one `.pdf`, one `_cover.jpg`
+and one `_metadata.json` per book (10 books). With `B2_KEY_ID`,
+`B2_APPLICATION_KEY` and `B2_BUCKET_NAME` set in `apps/api/.env`:
+
+```bash
+cd apps/api
+python manage.py import_books_from_backblaze [--dry-run]
+```
+
+It matches each PDF to its catalog book (by the `source_cover_url` basename,
+ISBN, then title) and sets `cover_url` to `/api/b2/<slug>/cover/` plus
+`meta_data["pdf_url"] = "/api/b2/<slug>/download/"`, with the B2 file names
+and sizes in `meta_data`. Because the bucket is private, Django resolves
+those stable URLs on each request — covers redirect to a short-lived signed
+B2 URL, PDFs are streamed as `application/pdf` attachments. The credentials
+never reach the browser. Book pages show a "Download PDF" link when a PDF is
+available.
+
 ### Frontend (apps/web)
 
 ```bash
@@ -144,8 +167,13 @@ Or from the repo root: `npm run dev:web` / `npm run build:web` / `npm run dev:ap
   cookie). Sign-in/sign-up pages call these; the header/shelf reflect the
   session. Google sign-in is implemented (OAuth 2.0 Authorization Code flow,
   see below); password-reset is not configured and says so.
-- **Reviews (real):** `bookReviews` query + `createReview` mutation
-  (sign-in required to publish; signed-out notes stay on the device).
+- **Reviews (real):** `bookReviews` query + `createReview` / `updateReview`
+  mutations (sign-in required to publish; signed-out notes stay on the device).
+  New and edited reviews are screened by the AI comments-moderation service
+  (`ai_features/comments_moderation`, imported from
+  `feature/comments-moderation`): `APPROVE` publishes immediately, `REVIEW`
+  goes to the admin moderation queue, and `REJECT` is withheld from the
+  storefront (`REVIEW_MODERATION_ENABLED=0` disables screening).
 - **Bag/wishlist:** guest state persisted in `localStorage`.
 - **Checkout (real):** `createOrder` mutation records the order (items,
   prices, FOLIO10 promo, 8% tax) server-side for API books; any local-only
@@ -199,6 +227,42 @@ To test without touching the real Google endpoints:
 cd apps/api && python manage.py test apps.accounts
 ```
 
+## Automatic review moderation
+
+Reviews submitted through `createReview` and edited through `updateReview`
+are screened by the comments-moderation pipeline in
+`ai_features/comments_moderation/` (from the `feature/comments-moderation`
+branch). The adapter lives in `apps/api/apps/reviews/moderation.py`:
+
+| Service decision | Review status | Visible on storefront |
+| --- | --- | --- |
+| `APPROVE` | `published` | Yes |
+| `REVIEW` | `pending` | No — enters the `/admin/` queue |
+| `REJECT` | `rejected` | No — reader can edit and resubmit |
+
+Each review stores the human-readable `moderation_reason`, shown as the
+**Moderation note** column in Django admin. Rating-only edits do not re-run
+moderation; changing the title or body does.
+
+Enable the AI pipeline:
+
+```bash
+pip install -r ai_features/comments_moderation/requirements.txt
+# then set GEMINI_API_KEY=... in apps/api/.env (or
+# ai_features/comments_moderation/.env) and restart the API
+```
+
+The Hugging Face models load lazily on the first moderated review, so Django
+starts and tests run without them. If the ML dependencies, API key, or models
+are unavailable (or anything in the backend fails), the review **fails closed**
+to `pending` with a reason such as
+`Automatic moderation unavailable (ModuleNotFoundError)` instead of being
+published unmoderated. Set `REVIEW_MODERATION_ENABLED=0` in `apps/api/.env`
+for offline development if you want reviews to publish without screening.
+
+`python manage.py test apps.reviews` exercises the integration with the AI
+backend mocked; the pure rule/decision helpers are tested directly.
+
 ## API surface (apps/api)
 
 - `GET /api/health/` — `{status, publishedBooks}`
@@ -212,6 +276,45 @@ cd apps/api && python manage.py test apps.accounts
   mutations: `createReview`, `createOrder` (incl. server-side `FOLIO10`
   promo), `setReadingStatus`, `removeReadingStatus`,
   `updatePreferences`, `updateProfile`
-- Django admin at `/admin/`
+- Django admin at `/admin/` — Ketaby operations dashboard and fulfillment/moderation tools (see below)
 
 GraphiQL is served at `/graphql/` when `DEBUG` is on (dev settings).
+
+## Admin panel (`/admin/`)
+
+Enhanced built-in Django admin (no new frontend app or Python dependencies).
+Create a superuser first:
+
+```bash
+cd apps/api
+python manage.py createsuperuser
+python manage.py bootstrap_admin_groups   # idempotent staff groups
+```
+
+Sign in at `http://localhost:5174/admin/` (Vite proxies `/admin`, `/static`,
+`/media` to the API) or `http://127.0.0.1:8000/admin/`.
+
+- **Dashboard:** KPI cards (published books, low/out of stock, orders today /
+  7 days, pending reviews, newsletter subscribers), a 7-day order/revenue bar
+  chart, and Latest Orders / Pending Reviews / Low Stock queues. Revenue totals
+  and user count are visible to superusers only.
+- **Catalog:** cover thumbnails, stock badges, low-stock and missing-price
+  filters, search across authors/publishers, status actions (publish with
+  incomplete-price/stock warning), and confirmed bulk `Set stock to N`,
+  `Restock by N`, `Set price` actions. Non-superusers cannot edit import-managed
+  fields (`meta_data`, `drm_protected`, `subscription_eligible`) or slugs.
+- **Orders:** `Mark placed`, `Mark fulfilled`, and `Cancel & restock` actions;
+  order status changes are validated against allowed transitions and **cancelling
+  restores `Book.stock` atomically** (checkout history stays read-only, deletion
+  is superuser-only). Custom bulk actions and transitions are recorded in
+  `django_admin_log`.
+- **Reviews:** pending-first moderation queue, helpful-vote count and inline,
+  audited publish/pending/reject actions, superuser-only deletion, and a
+  read-only **Moderation note** showing why the AI service queued/rejected a
+  review.
+- **Staff groups:** `bootstrap_admin_groups` creates *Catalog & Orders Staff*
+  (view/change on catalog, orders, reviews; no delete or accounts access) and
+  *Moderators* (`view_review`, `change_review`). Accounts/address PII is
+  superuser-only.
+
+See `docs/admin-panel-build-plan.md` for the full design and test checklist.

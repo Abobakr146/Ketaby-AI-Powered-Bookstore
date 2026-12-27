@@ -1,4 +1,4 @@
-"""Tests for order creation, focused on inventory (stock) enforcement.
+"""Tests for order creation: stock enforcement and the FOLIO10 promo rule.
 
 The `createOrder` mutation lives in apps/graphql/mutations.py; these tests
 exercise it through the GraphQL schema directly (no HTTP/CSRF needed). They
@@ -7,29 +7,39 @@ cover the stock rules introduced with the inventory rollout:
   - stock is decremented when an order is placed,
   - an order requesting more units than available is rejected (stock intact),
   - out-of-stock books cannot be ordered,
-  - duplicate line items for the same book are aggregated before checking.
+  - duplicate line items for the same book are aggregated before checking,
+
+and the server-side promo contract the storefront bag preview must mirror:
+
+  - FOLIO10 (case-insensitive, trimmed) takes 10% off the subtotal,
+  - any other promo code is ignored.
 """
 
 from decimal import Decimal
 from types import SimpleNamespace
 
-from django.test import TestCase
+from django.contrib import admin
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.test import RequestFactory, TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.catalog.models import Book
 from apps.graphql.api import schema
 from apps.orders.models import Order, OrderItem
+from apps.orders.services import InvalidOrderTransition, transition_order
 
 MUTATION = """
 mutation (
   $email: String!, $firstName: String!, $lastName: String!,
   $street: String!, $city: String!, $postalCode: String!,
-  $items: [OrderItemInput!]!
+  $promoCode: String, $items: [OrderItemInput!]!
 ) {
   createOrder(
     email: $email, firstName: $firstName, lastName: $lastName,
-    street: $street, city: $city, postalCode: $postalCode, items: $items
+    street: $street, city: $city, postalCode: $postalCode,
+    promoCode: $promoCode, items: $items
   ) {
     order { id subtotal discountTotal taxTotal totalPrice status itemCount }
   }
@@ -55,8 +65,10 @@ def make_book(stock, price="100.00", title="Test Book"):
     )
 
 
-def run_create_order(items):
+def run_create_order(items, promo_code=None):
     variables = dict(BASE_VARIABLES, items=items)
+    if promo_code is not None:
+        variables["promoCode"] = promo_code
     # A bare context has no `user`, so the mutation records a guest order.
     return schema.execute(MUTATION, variables=variables, context=SimpleNamespace())
 
@@ -139,6 +151,31 @@ class CreateOrderStockTests(TestCase):
         result = run_create_order([{"bookId": str(uuid.uuid4()), "quantity": 1}])
         self.assertIsNotNone(result.errors)
         self.assertEqual(Order.objects.count(), 0)
+
+
+class CreateOrderPromoTests(TestCase):
+    def test_folio10_applies_ten_percent_off_subtotal(self):
+        book = make_book(stock=5, price="200.00")
+        result = run_create_order(
+            [{"bookId": str(book.id), "quantity": 2}], promo_code="  folio10  "
+        )
+        self.assertIsNone(result.errors)
+        order = result.data["createOrder"]["order"]
+        # subtotal 400.00, 10% promo = 40.00, 8% tax on subtotal = 32.00
+        self.assertEqual(Decimal(order["subtotal"]), Decimal("400.00"))
+        self.assertEqual(Decimal(order["discountTotal"]), Decimal("40.00"))
+        self.assertEqual(Decimal(order["taxTotal"]), Decimal("32.00"))
+        self.assertEqual(Decimal(order["totalPrice"]), Decimal("392.00"))
+
+    def test_unknown_promo_code_is_ignored(self):
+        book = make_book(stock=5, price="200.00")
+        result = run_create_order(
+            [{"bookId": str(book.id), "quantity": 2}], promo_code="READER20"
+        )
+        self.assertIsNone(result.errors)
+        order = result.data["createOrder"]["order"]
+        self.assertEqual(Decimal(order["discountTotal"]), Decimal("0.00"))
+        self.assertEqual(Decimal(order["totalPrice"]), Decimal("432.00"))
 
 
 # --- Order visibility (myOrders / order) — see apps/graphql/orders.py ---
@@ -266,3 +303,224 @@ class OrderVisibilityTests(TestCase):
         )
         self.assertIsNotNone(result.errors)
         self.assertIn("not found", result.errors[0].message.lower())
+
+
+# --- Admin fulfillment: status transitions + stock restoration --------------
+
+
+class OrderTransitionServiceTests(TestCase):
+    def setUp(self):
+        self.book = make_book(stock=10, title="Restockable")
+
+    def test_cancel_restores_stock_and_is_not_repeatable(self):
+        result = run_create_order([{"bookId": str(self.book.id), "quantity": 3}])
+        self.assertIsNone(result.errors)
+        order = Order.objects.get()
+        self.book.refresh_from_db()
+        self.assertEqual(self.book.stock, 7)
+
+        transition_order(order, Order.Status.CANCELLED)
+        order.refresh_from_db()
+        self.book.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertEqual(self.book.stock, 10)
+
+        with self.assertRaises(InvalidOrderTransition):
+            transition_order(order, Order.Status.CANCELLED)
+        self.book.refresh_from_db()
+        self.assertEqual(self.book.stock, 10)
+
+    def test_restores_each_line_item(self):
+        other = make_book(stock=2, title="Second")
+        result = run_create_order(
+            [
+                {"bookId": str(self.book.id), "quantity": 3},
+                {"bookId": str(other.id), "quantity": 2},
+            ]
+        )
+        self.assertIsNone(result.errors)
+        order = Order.objects.get()
+        transition_order(order, Order.Status.CANCELLED)
+        self.book.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual(self.book.stock, 10)
+        self.assertEqual(other.stock, 2)
+
+    def test_fulfilled_order_cannot_be_cancelled(self):
+        order = make_order(make_user(), self.book, quantity=2)
+        transition_order(order, Order.Status.FULFILLED)
+        with self.assertRaises(InvalidOrderTransition):
+            transition_order(order, Order.Status.CANCELLED)
+        self.book.refresh_from_db()
+        self.assertEqual(self.book.stock, 10)
+
+    def test_pending_cannot_jump_to_fulfilled(self):
+        order = make_order(make_user(), self.book, quantity=1)
+        order.status = Order.Status.PENDING
+        order.save(update_fields=["status"])
+        with self.assertRaises(InvalidOrderTransition):
+            transition_order(order, Order.Status.FULFILLED)
+        transition_order(order, Order.Status.PLACED)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PLACED)
+
+    def test_cancel_skips_deleted_book(self):
+        order = make_order(make_user(), self.book, quantity=2)
+        self.book.delete()
+        request = RequestFactory().post("/admin/orders/order/")
+        # Should not raise even though OrderItem.book is now NULL.
+        transition_order(order, Order.Status.CANCELLED, request=request)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+
+    def test_unknown_status_rejected(self):
+        order = make_order(make_user(), self.book)
+        with self.assertRaises(InvalidOrderTransition):
+            transition_order(order, "shipped")
+
+    def test_logs_change_with_actor_and_reason(self):
+        actor = User.objects.create_superuser(
+            username="admin", email="admin@example.com", password="secret12345"
+        )
+        order = make_order(make_user(), self.book, quantity=2)
+        request = RequestFactory().post("/admin/orders/order/")
+        request.user = actor
+        transition_order(
+            order, Order.Status.CANCELLED, request=request, reason="Customer request"
+        )
+        entry = LogEntry.objects.get()
+        self.assertEqual(entry.user, actor)
+        self.assertEqual(entry.action_flag, CHANGE)
+        self.assertEqual(entry.object_id, str(order.pk))
+        self.assertIn("Customer request", entry.change_message)
+
+
+class OrderAdminTests(TestCase):
+    def setUp(self):
+        self.book = make_book(stock=10, title="Admin Book")
+        self.superuser = User.objects.create_superuser(
+            username="admin", email="admin@example.com", password="secret12345"
+        )
+        self.client.force_login(self.superuser)
+        self.changelist_url = reverse("admin:orders_order_changelist")
+
+    def test_cancel_and_restock_action_restores_stock(self):
+        # Decrement as a real checkout would.
+        result = run_create_order([{"bookId": str(self.book.id), "quantity": 3}])
+        self.assertIsNone(result.errors)
+        order = Order.objects.get()
+        self.book.refresh_from_db()
+        self.assertEqual(self.book.stock, 7)
+
+        response = self.client.post(
+            self.changelist_url,
+            {"action": "cancel_and_restock", "_selected_action": [str(order.pk)]},
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        order.refresh_from_db()
+        self.book.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertEqual(self.book.stock, 10)
+        self.assertTrue(
+            LogEntry.objects.filter(object_id=str(order.pk), action_flag=CHANGE).exists()
+        )
+
+    def test_mark_fulfilled_action_updates_status(self):
+        order = make_order(make_user(), self.book, quantity=1)
+        response = self.client.post(
+            self.changelist_url,
+            {"action": "mark_fulfilled", "_selected_action": [str(order.pk)]},
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.FULFILLED)
+
+    def test_change_form_rejects_illegal_transition(self):
+        order = make_order(make_user(), self.book, quantity=1)
+        order.status = Order.Status.PENDING
+        order.save(update_fields=["status"])
+        url = reverse("admin:orders_order_change", args=[order.pk])
+        response = self.client.post(
+            url,
+            {
+                "status": Order.Status.FULFILLED,
+                "items-TOTAL_FORMS": "0",
+                "items-INITIAL_FORMS": "0",
+                "items-MIN_NUM_FORMS": "0",
+                "items-MAX_NUM_FORMS": "1000",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PENDING)
+        self.assertIn("Cannot change status", response.content.decode())
+
+    def test_change_form_cancel_restores_stock(self):
+        result = run_create_order([{"bookId": str(self.book.id), "quantity": 2}])
+        self.assertIsNone(result.errors)
+        order = Order.objects.get()
+        self.book.refresh_from_db()
+        self.assertEqual(self.book.stock, 8)
+        items = order.items.all()
+        url = reverse("admin:orders_order_change", args=[order.pk])
+        response = self.client.post(
+            url,
+            {
+                "status": Order.Status.CANCELLED,
+                "items-TOTAL_FORMS": str(items.count()),
+                "items-INITIAL_FORMS": str(items.count()),
+                "items-MIN_NUM_FORMS": "0",
+                "items-MAX_NUM_FORMS": "1000",
+                **{
+                    f"items-{i}-{field}": (
+                        order.pk if field == "order" else getattr(item, field)
+                    )
+                    for i, item in enumerate(items)
+                    for field in ("id", "order", "book", "quantity", "unit_price")
+                },
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        order.refresh_from_db()
+        self.book.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertEqual(self.book.stock, 10)
+
+    def test_bulk_action_requires_change_permission(self):
+        staff = User.objects.create_user(
+            username="viewer", email="viewer@example.com", password="secret12345",
+            is_staff=True,
+        )
+        from django.contrib.auth.models import Permission
+
+        staff.user_permissions.add(
+            Permission.objects.get(codename="view_order"),
+            Permission.objects.get(codename="view_orderitem"),
+        )
+        self.client.force_login(staff)
+        order = make_order(make_user(), self.book, quantity=1)
+        response = self.client.post(
+            self.changelist_url,
+            {"action": "cancel_and_restock", "_selected_action": [str(order.pk)]},
+        )
+        self.assertEqual(response.status_code, 403)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PLACED)
+
+    def test_delete_restricted_to_superusers(self):
+        staff = User.objects.create_superuser(
+            username="staffadmin", email="staff@example.com", password="secret12345"
+        )
+        staff.is_superuser = False
+        staff.save(update_fields=["is_superuser"])
+        request = RequestFactory().post(self.changelist_url)
+        request.user = staff
+        self.assertFalse(admin.site._registry[Order].has_delete_permission(request))
+        superuser_request = RequestFactory().post(self.changelist_url)
+        superuser_request.user = self.superuser
+        self.assertTrue(
+            admin.site._registry[Order].has_delete_permission(superuser_request)
+        )
+

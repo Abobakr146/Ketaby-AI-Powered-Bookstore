@@ -2,25 +2,30 @@ import { useMemo } from 'react';
 import { ArrowUpRight, Sparkles } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
 import { readingDNA } from '../lib/books.js';
+import { conciergePrompts } from '../services/recommend.js';
 import ConciergeChat from '../components/ConciergeChat.jsx';
 
-const PROMPTS = [
-  'Something hopeful like The Midnight Library',
-  'A quiet, slow-paced weekend read',
-  'Essays on creativity & noticing',
-  'A character-driven story about starting over',
-];
-
 export default function ConciergePage() {
-  const { navigateTo, sendConciergeMessage, setMessages, user, readingByBookId, booksById } =
-    useStore();
+  const {
+    books,
+    navigateTo,
+    sendConciergeMessage,
+    setMessages,
+    user,
+    readingByBookId,
+    booksById,
+  } = useStore();
+
+  // Suggested questions come from the actual loaded catalogue and are verified
+  // to return real books, so they never promise titles we don't carry.
+  const prompts = useMemo(() => conciergePrompts(books, 4), [books]);
 
   const dnaTags = useMemo(() => {
     const tracked = Object.keys(readingByBookId)
       .map((id) => booksById[id])
       .filter(Boolean);
     const dna = readingDNA(tracked);
-    return [...dna.genres, ...dna.moods].slice(0, 4);
+    return [...dna.genres, ...dna.shelves].slice(0, 4);
   }, [readingByBookId, booksById]);
 
   return (
@@ -29,14 +34,14 @@ export default function ConciergePage() {
         <div>
           <div className="inline-flex items-center gap-2.5 eyebrow text-[#2F4A3C] mb-3">
             <Sparkles className="w-3.5 h-3.5 fill-[#2F4A3C]" />
-            <span>Meet your AI book concierge</span>
+            <span>Meet your research concierge</span>
           </div>
           <h1 className="font-serif text-[38px] sm:text-[48px] font-semibold tracking-[-0.02em] leading-[1.06]">
-            Tell Folio what you&apos;re in the mood for.
+            Describe a topic, method, or field.
           </h1>
           <p className="reading-text text-[17px] text-[#5A5347] mt-3 max-w-[560px] leading-[1.6]">
-            A feeling, a favorite book, a rainy afternoon—describe what you&apos;re
-            looking for and we&apos;ll curate a shelf just for you.
+            Tell Folio what you&apos;re researching and we&apos;ll shortlist the closest
+            open-access titles from our catalogue.
           </p>
         </div>
 
@@ -47,7 +52,8 @@ export default function ConciergePage() {
               {
                 id: 'm1',
                 role: 'assistant',
-                text: 'A fresh conversation. Tell me a mood, a favourite author, or a book you loved — and I will find your next read.',
+                text:
+                  "A fresh conversation. Tell me a field, method, or research problem — thermal modelling, additive manufacturing, AI in production, circular economy — and I will shortlist the closest titles.",
                 books: [],
               },
             ])
@@ -63,7 +69,7 @@ export default function ConciergePage() {
           <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-6 space-y-4">
             <div className="eyebrow text-[#2F4A3C]">Try asking Folio</div>
             <div className="space-y-2.5">
-              {PROMPTS.map((prompt) => (
+              {prompts.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
@@ -79,7 +85,7 @@ export default function ConciergePage() {
 
           <div className="bg-[#EDE5D6] rounded-[6px] border border-[#DBD1BF] p-6 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-serif text-[17px] font-semibold">Your reading DNA</span>
+              <span className="font-serif text-[17px] font-semibold">Your research DNA</span>
               <button
                 type="button"
                 onClick={() => navigateTo(user ? 'shelf' : 'signin')}
@@ -99,8 +105,8 @@ export default function ConciergePage() {
             ) : (
               <p className="reading-text text-[15px] text-[#5A5347]">
                 {user
-                  ? 'Track a few books on your shelf and your DNA will appear here.'
-                  : 'Sign in and track some books to build your reading DNA.'}
+                  ? 'Track a few titles on your shelf and your research DNA will appear here.'
+                  : 'Sign in and track some titles to build your research DNA.'}
               </p>
             )}
           </div>

@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="ketaby-confirm">
+  <h1>{{ label }}</h1>
+  <p>
+    {% blocktrans with total=total %}This will affect {{ total }} book(s):{% endblocktrans %}
+  </p>
+  <ul>
+    {% for book in books %}
+      <li>{{ book.title }} <span class="ketaby-confirm-meta">(stock: {{ book.stock }}, price: {{ book.price|default:"—" }})</span></li>
+    {% endfor %}
+    {% if remaining %}
+      <li>…and {{ remaining }} more</li>
+    {% endif %}
+  </ul>
+  <form method="post" action="{% url 'admin:catalog_book_bulk_value' %}">
+    {% csrf_token %}
+    <input type="hidden" name="operation" value="{{ operation }}">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    {% for pk in selected_ids %}
+      <input type="hidden" name="_selected_action" value="{{ pk }}">
+    {% endfor %}
+    <label for="id_value">Value:</label>
+    <input id="id_value" name="value" type="number" min="0" step="{% if operation == 'set_price' %}0.01{% else %}1{% endif %}" required>
+    <div class="submit-row">
+      <input type="submit" value="{% translate 'Apply' %}" class="default">
+      <a href="{{ next_url }}" class="button cancel-link">{% translate 'Cancel' %}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

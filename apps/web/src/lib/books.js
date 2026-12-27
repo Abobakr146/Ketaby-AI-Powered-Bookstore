@@ -2,7 +2,7 @@
 // book shape used by the pages (originally the hard-coded BOOKS in App.jsx).
 // Demo-fallback books already use the UI shape; API books are normalized here.
 
-import { MOODS } from '../data/content.js';
+import { SHELVES } from '../data/content.js';
 
 const PALETTES = [
   { cardBg: '#E7E0D1', coverBg: '#B98375' },
@@ -20,12 +20,69 @@ const FORMAT_LABELS = {
   audiobook: 'Audio book',
 };
 
-const MOOD_GENRES = {
-  'little-escape': ['literary fiction', 'fiction'],
-  'fresh-perspective': ['personal growth', 'memoir'],
-  'true-story': ['memoir', 'biography', 'history'],
-  'slower-moment': ['philosophy', 'personal growth'],
-};
+// Subject buckets grounded in the real open-access catalogue. Title signals
+// weigh more than Springer category names (which are broad and often generic),
+// which weigh more than description keywords.
+const SUBJECT_RULES = [
+  {
+    label: 'Thermal & Machine Tools',
+    keys: [
+      'thermal issues',
+      'thermal error',
+      'thermal behavior',
+      'thermal',
+      'machine tools',
+      'thermodynamics',
+      'heat and mass transfer',
+      'metrology',
+    ],
+  },
+  {
+    label: 'Additive & Design Engineering',
+    keys: [
+      'additive manufacturing',
+      'design engineering',
+      'computer-aided engineering',
+      'computer-aided design',
+      'engineering design',
+      'materials science',
+      'mechanics',
+    ],
+  },
+  {
+    label: 'Automotive Production',
+    keys: ['automotive', 'vehicle technology'],
+  },
+  {
+    label: 'AI & Automation',
+    keys: [
+      'artificial intelligence',
+      'machine learning',
+      'deep learning',
+      'generative ai',
+      'robotics',
+      'automation',
+      'mechatronics',
+    ],
+  },
+  {
+    label: 'Fluid Power & Energy',
+    keys: ['fluid power', 'fluid dynamics', 'energy systems', 'mechanical power'],
+  },
+  {
+    label: 'Circular Economy & Sustainability',
+    keys: ['circular economy', 'sustainability', 'waste management', 'environmental monitoring'],
+  },
+  {
+    label: 'Industrial Engineering Research',
+    keys: [
+      'industrial engineering',
+      'industrial and production engineering',
+      'production engineering',
+      'manufacturing systems',
+    ],
+  },
+];
 
 export function isUuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -111,31 +168,167 @@ function parseMeta(metaData) {
   }
 }
 
-function deriveMoodId(genre) {
-  const g = String(genre || '').toLowerCase();
-  for (const [moodId, genres] of Object.entries(MOOD_GENRES)) {
-    if (genres.some((candidate) => g.includes(candidate))) return moodId;
+// Pick the most specific subject bucket for an API book, using title,
+// Springer categories, and description in descending order of confidence.
+export function primarySubject(apiBook) {
+  const title = String(apiBook?.title || '').toLowerCase();
+  const subjects = (apiBook?.subjects || apiBook?.category || [])
+    .map((c) => (typeof c === 'string' ? c : c?.name || ''))
+    .filter(Boolean)
+    .map((s) => s.toLowerCase());
+  const description = String(apiBook?.description || '').toLowerCase();
+
+  let bestLabel = '';
+  let bestScore = 0;
+  for (const rule of SUBJECT_RULES) {
+    const titleHits = rule.keys.filter((key) => title.includes(key)).length;
+    const categoryHits = rule.keys.filter((key) =>
+      subjects.some((s) => s.includes(key))
+    ).length;
+    const descriptionHits = rule.keys.filter((key) =>
+      description.includes(key)
+    ).length;
+    // Cap each field so a single broad category can't outweigh a clear title.
+    const score =
+      (titleHits > 0 ? 10 : 0) +
+      Math.min(categoryHits, 3) * 3 +
+      Math.min(descriptionHits, 3);
+    if (score > bestScore) {
+      bestScore = score;
+      bestLabel = rule.label;
+    }
   }
-  return '';
+  return bestScore > 0 ? bestLabel : '';
 }
 
-export function moodMatches(book, moodId) {
-  if (!moodId) return true;
-  if (book.moodId === moodId) return true;
-  const genres = MOOD_GENRES[moodId] || [];
-  const genre = String(book.genre || '').toLowerCase();
-  return genres.some((candidate) => genre.includes(candidate));
+// A book's own metadata plus the titles of shelves it belongs to.
+export function subjectHaystack(book) {
+  if (!book) return '';
+  const shelves = SHELVES.filter((shelf) => shelfMatches(book, shelf.id));
+  return [
+    book.title,
+    book.author,
+    book.genre,
+    ...(book.subjects || []),
+    book.description,
+    book.closerLook,
+    ...shelves.map((shelf) => shelf.title),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
 }
 
-export function moodIdFromGenre(genre) {
-  return deriveMoodId(genre);
+// Full searchable text for Discover: includes shelf keywords so searching a
+// topic like "thermal" or "circular economy" finds the right titles.
+export function searchHaystack(book) {
+  if (!book) return '';
+  const keywords = SHELVES.filter((shelf) => shelfMatches(book, shelf.id)).flatMap(
+    (shelf) => shelf.keywords
+  );
+  return [subjectHaystack(book), ...keywords].join(' ').toLowerCase();
+}
+
+export function shelfMatches(book, shelfId) {
+  if (!shelfId) return true;
+  const shelf = SHELVES.find((s) => s.id === shelfId);
+  if (!shelf) return true;
+  const haystack = [
+    book?.genre,
+    ...(book?.subjects || []),
+    book?.title,
+    book?.description,
+    book?.closerLook,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return shelf.keywords.some((keyword) => haystack.includes(keyword));
+}
+
+// Live match counts per shelf so empty shelves are never advertised.
+export function shelfCounts(books) {
+  const counts = {};
+  for (const shelf of SHELVES) {
+    counts[shelf.id] = (books || []).filter((book) => shelfMatches(book, shelf.id)).length;
+  }
+  return counts;
+}
+
+// Pick two visually distinct covers from different subjects for the hero.
+export function heroBooksFor(books) {
+  const list = books || [];
+  const first = list[0];
+  if (!first) return [];
+  const second =
+    list.find(
+      (b) =>
+        b.id !== first.id && b.genre !== first.genre && b.coverBg !== first.coverBg
+    ) ||
+    list.find((b) => b.id !== first.id && b.genre !== first.genre) ||
+    list[1];
+  return second ? [first, second] : [first];
+}
+
+// Curated home selection: spread across subjects first, then by rating/reviews.
+export function featuredBooksFor(books, limit = 4) {
+  const sorted = [...(books || [])].sort(
+    (a, b) =>
+      (b.rating ?? -1) - (a.rating ?? -1) || (b.reviewCount ?? 0) - (a.reviewCount ?? 0)
+  );
+  const seen = new Set();
+  const picked = [];
+  for (const book of sorted) {
+    const key = book.genre || book.title;
+    if (seen.has(key)) continue;
+    picked.push(book);
+    seen.add(key);
+    if (picked.length >= limit) break;
+  }
+  // If the catalogue has fewer distinct subjects than `limit`, fill the rest.
+  if (picked.length < limit) {
+    for (const book of sorted) {
+      if (picked.includes(book)) continue;
+      picked.push(book);
+      if (picked.length >= limit) break;
+    }
+  }
+  return picked;
+}
+
+// Related research: score other titles by shared subject, Springer subjects,
+// and shelves rather than assuming a recurring author across proceedings.
+export function relatedBooksFor(book, books, limit = 4) {
+  if (!book) return [];
+  return (books || [])
+    .filter((b) => b.id !== book.id)
+    .map((b) => {
+      let score = 0;
+      if (b.genre && b.genre === book.genre) score += 4;
+      const mine = new Set(book.subjects || []);
+      for (const s of b.subjects || []) if (mine.has(s)) score += 1;
+      for (const shelf of SHELVES) {
+        if (shelfMatches(book, shelf.id) && shelfMatches(b, shelf.id)) score += 1;
+      }
+      return { book: b, score };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((entry) => entry.book);
 }
 
 export function normalizeBook(apiBook) {
   const meta = parseMeta(apiBook.metaData);
   const authors = (apiBook.author || []).map((a) => a.name).filter(Boolean);
+  const subjects = (apiBook.category || []).map((c) => c.name).filter(Boolean);
   const genre =
-    (apiBook.category && apiBook.category[0] && apiBook.category[0].name) ||
+    meta.shelf_label ||
+    primarySubject({
+      title: apiBook.title,
+      subjects,
+      description: apiBook.description,
+    }) ||
+    subjects[0] ||
     'General';
   const publisherName = apiBook.publisher ? apiBook.publisher.name : '';
   const publisherYear = meta.publisher_year || '';
@@ -153,12 +346,17 @@ export function normalizeBook(apiBook) {
     stock: typeof apiBook.stock === 'number' ? apiBook.stock : null,
     category: (meta.shelf_label || genre).toUpperCase(),
     genre,
+    subjects,
     language: (apiBook.language && apiBook.language.name) || 'English',
     format: formatLabel(apiBook.format),
     pages: apiBook.pageCount || null,
     rating: apiBook.averageRating ?? null,
     reviewCount: apiBook.totalReviews ?? 0,
-    moodId: meta.mood_id || deriveMoodId(genre),
+    ratingSummary: apiBook.ratingSummary || {
+      average: apiBook.averageRating ?? null,
+      total: apiBook.totalReviews ?? 0,
+      distribution: [0, 0, 0, 0, 0],
+    },
     cardBg: meta.card_bg || palette.cardBg,
     coverBg: meta.cover_bg || palette.coverBg,
     description: apiBook.description || '',
@@ -170,10 +368,12 @@ export function normalizeBook(apiBook) {
     authorBio: (authorWithBio && authorWithBio.about) || '',
     finishedDate: meta.finished_date || '',
     coverUrl: apiBook.coverUrl || '',
+    pdfUrl: meta.pdf_url || '',
+    pdfSize: meta.b2_pdf_size_human || '',
   };
 }
 
-export function normalizeReview(apiReview) {
+export function normalizeReview(apiReview, currentUserId = null) {
   const user = apiReview.user || {};
   const author =
     `${user.firstName || ''} ${user.lastName || ''}`.trim() ||
@@ -182,13 +382,18 @@ export function normalizeReview(apiReview) {
   return {
     id: apiReview.id,
     author,
-    badge: 'Verified reader',
-    rating: apiReview.rating || 5,
+    badge: apiReview.verifiedPurchase ? 'Verified purchase' : '',
+    rating: apiReview.rating ?? null,
     title: apiReview.title || '',
     quote: apiReview.body || '',
     bookId: apiReview.book ? apiReview.book.id : null,
     bookTitle: apiReview.book ? apiReview.book.title : '',
+    status: apiReview.status || 'PUBLISHED',
+    helpfulCount: apiReview.helpfulCount ?? 0,
+    viewerMarkedHelpful: Boolean(apiReview.viewerMarkedHelpful),
     createdAt: apiReview.createdAt || null,
+    updatedAt: apiReview.updatedAt || null,
+    isMine: Boolean(currentUserId && user.id && String(user.id) === String(currentUserId)),
   };
 }
 
@@ -206,7 +411,7 @@ export function normalizeReadingEntry(entry) {
 }
 
 // "Reading DNA" derived from a reader's tracked books: most frequent
-// genres + the mood shelves those books belong to.
+// subjects + the subject shelves those books belong to.
 export function readingDNA(books) {
   const genreCounts = new Map();
   for (const book of books || []) {
@@ -218,10 +423,10 @@ export function readingDNA(books) {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
     .map(([genre]) => genre);
-  const moods = MOODS.filter((mood) =>
-    (books || []).some((book) => moodMatches(book, mood.id))
-  ).map((mood) => mood.title);
-  return { genres, moods };
+  const shelves = SHELVES.filter((shelf) =>
+    (books || []).some((book) => shelfMatches(book, shelf.id))
+  ).map((shelf) => shelf.title);
+  return { genres, shelves };
 }
 
 export function formatDateLong(isoDate) {
@@ -235,20 +440,31 @@ export function formatDateLong(isoDate) {
   });
 }
 
+// The server quantizes money to 2 decimals with ROUND_HALF_EVEN (Decimal).
+// Do the same in integer cents so the displayed bag total matches the charged
+// order total to the cent, including FOLIO10's 10% discount and 8% tax.
+function roundHalfEven(numerator, denominator) {
+  const quotient = Math.floor(numerator / denominator);
+  const remainder = numerator - quotient * denominator;
+  if (remainder * 2 < denominator) return quotient;
+  if (remainder * 2 > denominator) return quotient + 1;
+  return quotient % 2 === 0 ? quotient : quotient + 1;
+}
+
 export function bagTotals(booksById, bag, promoApplied) {
   const count = bag.reduce((sum, item) => sum + item.qty, 0);
-  const subtotal = bag.reduce((sum, item) => {
+  const subtotalCents = bag.reduce((sum, item) => {
     const book = booksById[item.id];
     const price = book && book.price !== null && book.price !== undefined ? Number(book.price) : 0;
-    return sum + price * item.qty;
+    return sum + Math.round(price * 100) * item.qty;
   }, 0);
-  const discount = promoApplied ? subtotal * 0.1 : 0;
-  const estimatedTax = subtotal > 0 ? +(subtotal * 0.08).toFixed(2) : 0;
+  const discountCents = promoApplied ? roundHalfEven(subtotalCents, 10) : 0;
+  const taxCents = roundHalfEven(subtotalCents * 8, 100);
   return {
     count,
-    subtotal,
-    discount,
-    estimatedTax,
-    grandTotal: Math.max(0, subtotal - discount + estimatedTax),
+    subtotal: subtotalCents / 100,
+    discount: discountCents / 100,
+    estimatedTax: taxCents / 100,
+    grandTotal: Math.max(0, subtotalCents - discountCents + taxCents) / 100,
   };
 }

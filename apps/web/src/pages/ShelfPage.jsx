@@ -289,10 +289,10 @@ export default function ShelfPage() {
                 </div>
               </div>
               <div>
-                <div className="eyebrow text-[10px] text-[#2F4A3C] mb-2.5">The moods you love</div>
+                <div className="eyebrow text-[10px] text-[#2F4A3C] mb-2.5">The subjects you love</div>
                 <div className="flex flex-wrap gap-1.5">
-                  {dna.moods.length > 0 ? dna.moods.map((m) => (
-                    <span key={m} className="px-3 py-1 rounded-[3px] bg-[#D5DED2] text-[#2F4A3C] text-[12px] font-medium">{m}</span>
+                  {dna.shelves.length > 0 ? dna.shelves.map((s) => (
+                    <span key={s} className="px-3 py-1 rounded-[3px] bg-[#D5DED2] text-[#2F4A3C] text-[12px] font-medium">{s}</span>
                   )) : <span className="reading-text text-[15px] text-[#8A8072]">—</span>}
                 </div>
               </div>
@@ -339,9 +339,32 @@ export default function ShelfPage() {
                         </button>
                         <span className="text-[12px] text-[#8A8072]">{formatDateLong(review.createdAt)}</span>
                       </div>
-                      <Stars rating={review.rating} />
+                      <div className="flex flex-wrap items-center gap-3">
+                        <Stars rating={review.rating} />
+                        {review.badge && (
+                          <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#2F4A3C] bg-[#D5DED2] px-2 py-1 rounded-[3px]">
+                            {review.badge}
+                          </span>
+                        )}
+                        {review.status && review.status !== 'PUBLISHED' && (
+                          <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A6D1F] bg-[#F3E9D2] px-2 py-1 rounded-[3px]">
+                            {review.status === 'PENDING'
+                              ? 'In moderation'
+                              : review.status === 'REJECTED'
+                                ? 'Needs revision'
+                                : 'Not published'}
+                          </span>
+                        )}
+                      </div>
                       {review.title && <div className="text-[13px] font-semibold">{review.title}</div>}
                       <p className="reading-text text-[16px] text-[#3D372E] leading-[1.65]">{review.quote}</p>
+                      <button
+                        type="button"
+                        onClick={() => review.bookId && navigateTo('book', review.bookId)}
+                        className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#2F4A3C] hover:underline cursor-pointer"
+                      >
+                        Edit or delete on book page ↗
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -366,6 +389,29 @@ export default function ShelfPage() {
                       </button>
                     ))}
                   </div>
+
+                  {shelfSubTab === 'read' && activeEntries.length > 0 && (() => {
+                    const reviewedIds = new Set(myReviews.map((r) => String(r.bookId)));
+                    const unreviewed = activeEntries.find(
+                      (e) => booksById[e.bookId] && !reviewedIds.has(String(e.bookId))
+                    );
+                    if (!unreviewed) return null;
+                    const book = booksById[unreviewed.bookId];
+                    return (
+                      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#D5DED2] border border-[#2F4A3C]/15 rounded-[4px] px-5 py-3.5 mb-6">
+                        <span className="text-[13px] text-[#3D372E]">
+                          You finished <strong className="font-semibold">{book.title}</strong> — share a note with other readers?
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => navigateTo('book', book.id)}
+                          className="text-[11.5px] font-semibold uppercase tracking-[0.07em] text-[#2F4A3C] underline decoration-[#2F4A3C]/30 underline-offset-[4px] hover:decoration-[#2F4A3C] cursor-pointer"
+                        >
+                          Write a review ↗
+                        </button>
+                      </div>
+                    );
+                  })()}
 
                   {activeEntries.length === 0 ? (
                     <p className="reading-text text-[16px] text-[#8A8072]">

@@ -93,11 +93,20 @@ async function authPost(path, body) {
 
 const BOOK_FIELDS = `
   id title slug isbn description price pageCount format stock
-  averageRating totalReviews coverUrl metaData
+  averageRating totalReviews
+  ratingSummary { average total distribution }
+  coverUrl metaData
   author { id name about }
   publisher { id name }
   language { code name }
   category { id name slug }
+`;
+
+const REVIEW_FIELDS = `
+  id rating title body status verifiedPurchase
+  helpfulCount viewerMarkedHelpful createdAt updatedAt
+  user { id username firstName lastName }
+  book { id title }
 `;
 
 export async function fetchBooks(limit = 100) {
@@ -116,29 +125,71 @@ export async function fetchBook(id) {
   return data.book;
 }
 
-export async function fetchReviews(bookId) {
+export async function fetchReviews(bookId, options = {}) {
+  const { rating = null, sort = 'newest', limit = 100, offset = 0 } = options;
   const data = await graphql(
-    `query ($id: UUID!) {
-       bookReviews(bookId: $id) {
-         id rating title body createdAt
-         user { id username firstName lastName }
-       }
+    `query ($id: UUID!, $rating: Int, $sort: String, $limit: Int, $offset: Int) {
+       bookReviews(
+         bookId: $id, rating: $rating, sort: $sort, limit: $limit, offset: $offset
+       ) { ${REVIEW_FIELDS} }
      }`,
-    { id: bookId }
+    { id: bookId, rating, sort, limit, offset }
   );
   return data.bookReviews || [];
 }
 
 export async function createReview(bookId, rating, title, body) {
   const data = await graphql(
-    `mutation ($id: UUID!, $rating: Int!, $title: String!, $body: String) {
-       createReview(bookId: $id, rating: $rating, title: $title, body: $body) {
-         review { id rating title body }
+    `mutation ($bookId: UUID!, $rating: Int!, $title: String, $body: String) {
+       createReview(bookId: $bookId, rating: $rating, title: $title, body: $body) {
+         review { ${REVIEW_FIELDS} }
        }
      }`,
     { bookId, rating, title, body }
   );
   return data.createReview.review;
+}
+
+export async function updateReview(reviewId, rating, title, body) {
+  const data = await graphql(
+    `mutation ($reviewId: ID!, $rating: Int!, $title: String, $body: String) {
+       updateReview(reviewId: $reviewId, rating: $rating, title: $title, body: $body) {
+         review { ${REVIEW_FIELDS} }
+       }
+     }`,
+    { reviewId, rating, title, body }
+  );
+  return data.updateReview.review;
+}
+
+export async function deleteReview(reviewId) {
+  const data = await graphql(
+    `mutation ($reviewId: ID!) { deleteReview(reviewId: $reviewId) { ok } }`,
+    { reviewId }
+  );
+  return data.deleteReview.ok;
+}
+
+export async function reportReview(reviewId, reason = '') {
+  const data = await graphql(
+    `mutation ($reviewId: ID!, $reason: String) {
+       reportReview(reviewId: $reviewId, reason: $reason) { ok }
+     }`,
+    { reviewId, reason }
+  );
+  return data.reportReview.ok;
+}
+
+export async function toggleReviewHelpful(reviewId) {
+  const data = await graphql(
+    `mutation ($reviewId: ID!) {
+       toggleReviewHelpful(reviewId: $reviewId) {
+         ok helpfulCount markedHelpful
+       }
+     }`,
+    { reviewId }
+  );
+  return data.toggleReviewHelpful;
 }
 
 export async function createOrder(payload) {
@@ -281,7 +332,7 @@ export async function fetchMyReviews() {
   const data = await graphql(
     `query {
        myReviews {
-         id rating title body createdAt
+         id rating title body status verifiedPurchase createdAt updatedAt
          book { id title }
          user { id username firstName lastName }
        }

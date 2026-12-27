@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Search } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
-import { MOODS } from '../data/content.js';
-import { moodMatches } from '../lib/books.js';
+import { SHELVES } from '../data/content.js';
+import { searchHaystack, shelfMatches } from '../lib/books.js';
 import BookCard from '../components/BookCard.jsx';
 
 const FILTER_LABEL = 'eyebrow text-[10px] text-[#2F4A3C] mb-2.5';
@@ -14,8 +14,8 @@ export default function DiscoverPage() {
     booksSource,
     booksLoading,
     navigateTo,
-    discoverMoodId,
-    setDiscoverMoodId,
+    discoverShelfId,
+    setDiscoverShelfId,
     pendingSearch,
     setPendingSearch,
   } = useStore();
@@ -47,25 +47,18 @@ export default function DiscoverPage() {
     }
   }, [page, pendingSearch, setPendingSearch]);
 
-  const moodTitle = MOODS.find((m) => m.id === discoverMoodId)?.title;
+  const shelfTitle = SHELVES.find((s) => s.id === discoverShelfId)?.title;
 
   const filteredBooks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return books
       .filter((b) => {
-        if (!moodMatches(b, discoverMoodId)) return false;
+        if (!shelfMatches(b, discoverShelfId)) return false;
         if (selectedGenres.length && !selectedGenres.includes(b.genre)) return false;
         if (selectedLanguages.length && !selectedLanguages.includes(b.language)) return false;
         if (selectedFormats.length && !selectedFormats.includes(b.format)) return false;
         if (minRating > 0 && (b.rating === null || b.rating < minRating)) return false;
-        if (q) {
-          return (
-            b.title.toLowerCase().includes(q) ||
-            b.author.toLowerCase().includes(q) ||
-            (b.genre || '').toLowerCase().includes(q) ||
-            (b.description || '').toLowerCase().includes(q)
-          );
-        }
+        if (q) return searchHaystack(b).includes(q);
         return true;
       })
       .sort((a, b) => {
@@ -76,7 +69,7 @@ export default function DiscoverPage() {
       });
   }, [
     books,
-    discoverMoodId,
+    discoverShelfId,
     selectedGenres,
     selectedLanguages,
     selectedFormats,
@@ -97,15 +90,15 @@ export default function DiscoverPage() {
     setSelectedFormats([]);
     setMinRating(0);
     setSearchQuery('');
-    setDiscoverMoodId('');
+    setDiscoverShelfId('');
   };
 
   return (
     <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-12 md:py-16 space-y-9">
       <div>
-        <div className="eyebrow text-[#2F4A3C] mb-3">A shelf for every kind of curiosity</div>
+        <div className="eyebrow text-[#2F4A3C] mb-3">Open-access engineering &amp; manufacturing research</div>
         <h1 className="font-serif text-[38px] sm:text-[48px] font-semibold tracking-[-0.02em] leading-[1.06]">
-          Good stories,
+          Peer-reviewed titles,
           <br />
           just a search away.
         </h1>
@@ -130,9 +123,9 @@ export default function DiscoverPage() {
           value={searchQuery}
           onChange={(e) => {
             setSearchQuery(e.target.value);
-            if (discoverMoodId) setDiscoverMoodId('');
+            if (discoverShelfId) setDiscoverShelfId('');
           }}
-          placeholder="Search by title, author, or mood..."
+          placeholder="Search by title, subject, or topic..."
           className="flex-1 text-[14.5px] bg-transparent outline-none min-w-0"
         />
         <button
@@ -147,7 +140,7 @@ export default function DiscoverPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-9 items-start">
         <aside className="lg:col-span-3 space-y-6 bg-[#FCFAF5] rounded-[6px] p-6 border border-[#DBD1BF]">
           <div className="flex items-center justify-between">
-            <h2 className="font-serif text-[19px] font-semibold">Refine your shelf</h2>
+            <h2 className="font-serif text-[19px] font-semibold">Refine your results</h2>
             <button
               type="button"
               onClick={clearAll}
@@ -156,12 +149,12 @@ export default function DiscoverPage() {
               Clear all
             </button>
           </div>
-          {moodTitle && (
+          {shelfTitle && (
             <div className="text-[12.5px] bg-[#EDE5D6] rounded-[3px] px-3 py-2">
-              Mood: <span className="font-semibold">{moodTitle}</span>{' '}
+              Subject: <span className="font-semibold">{shelfTitle}</span>{' '}
               <button
                 type="button"
-                onClick={() => setDiscoverMoodId('')}
+                onClick={() => setDiscoverShelfId('')}
                 className="text-[#2F4A3C] font-semibold hover:underline cursor-pointer"
               >
                 clear
@@ -170,7 +163,7 @@ export default function DiscoverPage() {
           )}
 
           <div>
-            <div className={FILTER_LABEL}>Genre</div>
+            <div className={FILTER_LABEL}>Field</div>
             <div className="space-y-2.5 text-[13px]">
               {genres.map((g) => (
                 <label key={g} className="flex items-center gap-2.5 cursor-pointer">
@@ -247,8 +240,8 @@ export default function DiscoverPage() {
             <div className="font-serif text-[17px] font-semibold">
               {booksLoading
                 ? 'Loading the shelves…'
-                : `${filteredBooks.length} thoughtful finds for “${
-                    searchQuery || moodTitle || 'All books'
+                : `${filteredBooks.length} matching ${filteredBooks.length === 1 ? 'title' : 'titles'} for “${
+                    searchQuery || shelfTitle || 'All books'
                   }”`}
             </div>
             <div className="inline-flex items-center gap-2 text-[13px]">
@@ -290,13 +283,13 @@ export default function DiscoverPage() {
           )}
 
           <div className="bg-[#1E2922] text-[#F5F0E6] rounded-[6px] p-7 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="font-serif text-[21px] font-semibold">Not quite your kind of book?</div>
+            <div className="font-serif text-[21px] font-semibold">Looking for a specific method or topic?</div>
             <button
               type="button"
               onClick={() => navigateTo('concierge')}
               className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#D8BD8A] underline decoration-[#D8BD8A]/30 underline-offset-[6px] hover:decoration-[#D8BD8A] cursor-pointer"
             >
-              <span>Tell your AI concierge what you&apos;re in the mood for.</span>
+              <span>Describe it to your research concierge.</span>
               <ArrowUpRight className="w-4 h-4" />
             </button>
           </div>

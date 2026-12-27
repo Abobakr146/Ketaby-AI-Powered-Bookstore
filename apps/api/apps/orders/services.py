@@ -1,0 +1,96 @@
+"""Order status transitions shared by Django admin and future API/worker code.
+
+`createOrder` in apps/graphql/mutations.py decrements Book.stock atomically.
+Cancelling an order is the only path that restores that stock, so the transition
+is serialized on the order row and guarded against double-restocking.
+"""
+
+from django.contrib import messages
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.contenttypes.models import ContentType
+from django.db import transaction
+from django.db.models import F
+
+from apps.catalog.models import Book
+from apps.orders.models import Order
+
+ALLOWED_TRANSITIONS = {
+    Order.Status.PENDING: {Order.Status.PLACED, Order.Status.CANCELLED},
+    Order.Status.PLACED: {Order.Status.FULFILLED, Order.Status.CANCELLED},
+    Order.Status.FULFILLED: set(),
+    Order.Status.CANCELLED: set(),
+}
+
+
+class InvalidOrderTransition(ValueError):
+    """Raised when an order cannot move to the requested status."""
+
+
+def transition_order(order, target_status, *, request=None, reason="", log=True):
+    """Move `order` to `target_status` and restore stock on cancellation.
+
+    Returns the updated Order. `request` (when supplied by the admin) is used
+    to emit a django_admin_log entry and to warn about line items whose book
+    has been deleted. `log=False` lets callers that already emit an admin log
+    entry (e.g. ModelAdmin.save_model) skip the extra record.
+    """
+    if target_status not in Order.Status.values:
+        raise InvalidOrderTransition(f"Unknown order status: {target_status!r}")
+
+    with transaction.atomic():
+        locked = Order.objects.select_for_update().get(pk=order.pk)
+        current = locked.status
+        if current == target_status:
+            raise InvalidOrderTransition(
+                f"Order #{locked.pk} is already {current}."
+            )
+        if target_status not in ALLOWED_TRANSITIONS.get(current, set()):
+            raise InvalidOrderTransition(
+                f"Cannot transition order #{locked.pk} from {current} to {target_status}."
+            )
+
+        locked.status = target_status
+        locked.save(update_fields=["status", "updated_at"])
+
+        if target_status == Order.Status.CANCELLED:
+            _restore_stock(locked, request=request)
+
+        if log and request is not None:
+            change_message = f"Changed status from {current} to {target_status}."
+            if reason:
+                change_message += f" Reason: {reason}"
+            user = getattr(request, "user", None)
+            if user is not None and getattr(user, "is_authenticated", False):
+                LogEntry.objects.log_action(
+                    user_id=user.pk,
+                    content_type_id=ContentType.objects.get_for_model(Order).pk,
+                    object_id=locked.pk,
+                    object_repr=str(locked),
+                    action_flag=CHANGE,
+                    change_message=change_message,
+                )
+
+    return locked
+
+
+def _restore_stock(order, *, request=None):
+    """Add each line item's quantity back to its book, skipping deleted books."""
+    missing_lines = 0
+    for item in order.items.all():
+        if item.book_id is None:
+            missing_lines += 1
+            continue
+        # F() avoids a read-modify-write race with concurrent checkout.
+        updated = Book.objects.filter(pk=item.book_id).update(
+            stock=F("stock") + item.quantity
+        )
+        if not updated:
+            missing_lines += 1
+
+    if missing_lines and request is not None:
+        messages.warning(
+            request,
+            f"Order #{order.pk}: skipped restock for {missing_lines} line item(s) "
+            "whose book no longer exists.",
+            fail_silently=True,
+        )

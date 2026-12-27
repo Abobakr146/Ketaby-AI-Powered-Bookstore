@@ -1,5 +1,6 @@
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Q
 
 from apps.accounts.models import User
 from apps.catalog.models import Book
@@ -21,17 +22,34 @@ class Review(TimestampedModel):
     status = models.CharField(
         max_length=11,
         choices=ReviewStatus.choices,
-        default=ReviewStatus.PENDING
+        default=ReviewStatus.PUBLISHED
     )
     rating = models.SmallIntegerField(
         default=1,
-        validators=[MinValueValidator(1)]
+        validators=[MinValueValidator(1), MaxValueValidator(5)]
     )
-    title = models.CharField(max_length=127)
-    body = models.TextField(
-        null=True,
-        blank=True
-    )
+    title = models.CharField(max_length=127, blank=True, default="")
+    body = models.TextField(blank=True, default="")
+    verified_purchase = models.BooleanField(default=False)
+    moderation_reason = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(rating__gte=1) & Q(rating__lte=5),
+                name="review_rating_1_to_5",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "book"],
+                name="unique_review_per_user_book",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["book", "status", "-created_at"],
+                name="review_book_status_recent",
+            ),
+        ]
 
     def __str__(self):
-        return self.title
+        return self.title or f"{self.user} on {self.book}"

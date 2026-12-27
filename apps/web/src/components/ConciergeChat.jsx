@@ -30,7 +30,7 @@ export default function ConciergeChat({ variant = 'full' }) {
         <span className="font-serif text-[17px] font-semibold">Folio concierge</span>
         {!compact && (
           <span className="ml-auto text-[11px] uppercase tracking-[0.12em] font-medium text-[#8A8072]">
-            Matched to your shelf
+            Matched to the catalogue
           </span>
         )}
       </div>
@@ -58,6 +58,11 @@ export default function ConciergeChat({ variant = 'full' }) {
               <p className={`text-[#3D372E] ${compact ? 'text-[13.5px]' : 'text-[14px] leading-[1.6]'}`}>
                 {msg.text}
               </p>
+              {!compact && msg.matchedTerm && (
+                <div className="inline-flex items-center px-2.5 py-1 rounded-[3px] bg-[#EDE5D6] text-[11px] font-medium text-[#2F4A3C]">
+                  Matched: {msg.matchedTerm}
+                </div>
+              )}
               {msg.books && msg.books.length > 0 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {msg.books.map((book) => {
@@ -158,8 +163,8 @@ export default function ConciergeChat({ variant = 'full' }) {
           onChange={(e) => setChatInput(e.target.value)}
           placeholder={
             compact
-              ? 'Ask me anything about books...'
-              : 'Ask me anything about books, moods, or authors...'
+              ? 'Ask about a subject, method, or field...'
+              : 'Ask about a subject, method, or research question...'
           }
           className="flex-1 text-[14px] bg-transparent outline-none placeholder:text-[#8A8072]"
         />

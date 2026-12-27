@@ -188,12 +188,12 @@ export default function SignInPage() {
           <div className="bg-[#D5DED2] rounded-[6px] border border-[#2F4A3C]/10 p-8 sm:p-12 flex flex-col justify-between min-h-[540px] relative overflow-hidden">
             <div className="absolute inset-4 rounded-[3px] border border-[#2F4A3C]/10 pointer-events-none" />
             <div className="relative">
-              <div className="eyebrow text-[#2F4A3C]/70 mb-3">A place for your reading life</div>
+              <div className="eyebrow text-[#2F4A3C]/70 mb-3">A library for your research life</div>
               <h2 className="font-serif text-[34px] sm:text-[40px] font-semibold tracking-[-0.02em] leading-[1.08] text-[#26231D] max-w-[340px]">
-                A shelf that feels like you.
+                Keep your references in one place.
               </h2>
               <p className="reading-text text-[16px] text-[#3D372E] mt-2.5">
-                Thoughtfully human. Intelligently matched.
+                Open access. Curated by subject.
               </p>
             </div>
 

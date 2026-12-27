@@ -1,36 +1,83 @@
 // Static UI content that is NOT book data:
-// - MOODS: the four "What are you in the mood for?" shelves on the home page.
+// - SHELVES: the four subject shelves on the home page, matched against live
+//   catalogue metadata (genre, subjects, title, description).
 // - DEFAULT_JOURNAL: offline fallback for the Issue 01 article; with the API
 //   running the journal comes from JournalArticle (`python manage.py seed_journal`).
 
-export const MOODS = [
+export const SHELVES = [
   {
-    id: 'little-escape',
+    id: 'manufacturing-systems',
     number: '01',
-    title: 'A little escape',
-    subtitle: 'Fiction that takes you elsewhere',
+    title: 'Manufacturing & machines',
+    subtitle: 'Thermal issues, machine tools, mechanics & industrial engineering',
     bg: '#D5DED2',
+    keywords: [
+      'thermal',
+      'machine tool',
+      'machines, tools, processes',
+      'mechanics, design',
+      'mechanical engineering',
+      'industrial engineering',
+      'production engineering',
+      'manufacturing systems',
+      'simulation and modeling',
+      'metrology',
+    ],
   },
   {
-    id: 'fresh-perspective',
+    id: 'additive-automation',
     number: '02',
-    title: 'A fresh perspective',
-    subtitle: 'Ideas that stay with you',
+    title: 'Additive & intelligent production',
+    subtitle: 'Additive manufacturing, AI, robotics & automation',
     bg: '#D8BD8A',
+    keywords: [
+      'additive manufacturing',
+      'artificial intelligence',
+      'machine learning',
+      'deep learning',
+      'robotics',
+      'automation',
+      'mechatronics',
+      'cyber-physical',
+      'digital product',
+      'software-defined',
+      'data-driven',
+      'computer-aided',
+    ],
   },
   {
-    id: 'true-story',
+    id: 'sustainable-engineering',
     number: '03',
-    title: 'A true story',
-    subtitle: 'Lives worth getting to know',
+    title: 'Sustainability & circular economy',
+    subtitle: 'Circular design, fluid power & energy transition',
     bg: '#E3C8B4',
+    keywords: [
+      'circular economy',
+      'circular design',
+      'sustainability',
+      'sustainable',
+      'waste management',
+      'electrification',
+      'energy systems',
+      'fluid power',
+      'environmental monitoring',
+      'resilient supply chains',
+    ],
   },
   {
-    id: 'slower-moment',
+    id: 'open-research',
     number: '04',
-    title: 'A slower moment',
-    subtitle: 'Make a little room for yourself',
+    title: 'Open research collections',
+    subtitle: 'Conference proceedings, symposia & decennial volumes',
     bg: '#D3DDD6',
+    keywords: [
+      'conference proceedings',
+      'international conference',
+      'symposium',
+      'decennial',
+      'a decade of research',
+      'peer-reviewed contributions',
+    ],
   },
 ];
 

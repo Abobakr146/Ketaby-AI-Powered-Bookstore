@@ -34,6 +34,10 @@ class CatalogQueries:
     book_reviews = graphene.List(
         ReviewType,
         book_id=graphene.UUID(required=True),
+        rating=graphene.Int(),
+        sort=graphene.String(),
+        limit=graphene.Int(default_value=20),
+        offset=graphene.Int(default_value=0),
     )
 
     @staticmethod
@@ -63,5 +67,9 @@ class CatalogQueries:
         return resolve_authors(info)
 
     @staticmethod
-    def resolve_book_reviews(root, info, book_id):
-        return resolve_book_reviews(info, book_id)
+    def resolve_book_reviews(
+        root, info, book_id, rating=None, sort=None, limit=20, offset=0
+    ):
+        return resolve_book_reviews(
+            info, book_id, rating=rating, sort=sort, limit=limit, offset=offset
+        )
