@@ -1,0 +1,103 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block content %}
+<div class="ketaby-dashboard">
+  <h1 class="ketaby-dashboard-title">{% translate 'Operations' %}</h1>
+
+  <section class="ketaby-kpis" aria-label="{% translate 'Key metrics' %}">
+    <div class="ketaby-kpi"><span class="ketaby-kpi-value">{{ kpis.published_books }}</span><span class="ketaby-kpi-label">{% translate 'Published books' %}</span></div>
+    <div class="ketaby-kpi ketaby-kpi-warn"><span class="ketaby-kpi-value">{{ kpis.low_stock_books }}</span><span class="ketaby-kpi-label">{% translate 'Low stock (≤5)' %}</span></div>
+    <div class="ketaby-kpi ketaby-kpi-alert"><span class="ketaby-kpi-value">{{ kpis.out_of_stock_books }}</span><span class="ketaby-kpi-label">{% translate 'Out of stock' %}</span></div>
+    <div class="ketaby-kpi"><span class="ketaby-kpi-value">{{ kpis.orders_today }}</span><span class="ketaby-kpi-label">{% translate 'Orders today' %}</span></div>
+    <div class="ketaby-kpi"><span class="ketaby-kpi-value">{{ kpis.orders_7d }}</span><span class="ketaby-kpi-label">{% translate 'Orders last 7 days' %}</span></div>
+    <div class="ketaby-kpi ketaby-kpi-warn"><span class="ketaby-kpi-value">{{ kpis.pending_reviews }}</span><span class="ketaby-kpi-label">{% translate 'Pending reviews' %}</span></div>
+    <div class="ketaby-kpi"><span class="ketaby-kpi-value">{{ kpis.newsletter_subscribers }}</span><span class="ketaby-kpi-label">{% translate 'Newsletter subscribers' %}</span></div>
+    {% if show_revenue %}
+      <div class="ketaby-kpi"><span class="ketaby-kpi-value">${{ kpis.gross_revenue|floatformat:2 }}</span><span class="ketaby-kpi-label">{% translate 'Gross revenue (non-cancelled)' %}</span></div>
+      <div class="ketaby-kpi"><span class="ketaby-kpi-value">{{ kpis.user_count }}</span><span class="ketaby-kpi-label">{% translate 'Users' %}</span></div>
+    {% endif %}
+  </section>
+
+  <section class="ketaby-panel">
+    <h2>{% translate '7-day order trend' %}</h2>
+    <div class="ketaby-chart" role="img" aria-label="{% translate 'Orders per day over the last 7 days' %}">
+      {% for bucket in trend %}
+        <div class="ketaby-chart-col">
+          <div class="ketaby-chart-bar-wrap">
+            <div class="ketaby-chart-bar" style="height: {% widthratio bucket.orders trend_max 100 %}%"></div>
+          </div>
+          <span class="ketaby-chart-count">{{ bucket.orders }}</span>
+          <span class="ketaby-chart-day">{{ bucket.date|date:"M j" }}</span>
+          {% if show_revenue %}
+            <span class="ketaby-chart-rev">${{ bucket.revenue|floatformat:0 }}</span>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="ketaby-queues">
+    <section class="ketaby-panel">
+      <h2><a href="{% url 'admin:orders_order_changelist' %}">{% translate 'Latest orders' %}</a></h2>
+      <ul class="ketaby-queue">
+        {% for order in latest_orders %}
+          <li>
+            <a href="{% url 'admin:orders_order_change' order.pk %}">#{{ order.pk }} · {{ order.email }}</a>
+            <span class="ketaby-queue-meta">{{ order.status }} · ${{ order.total_price|floatformat:2 }}</span>
+          </li>
+        {% empty %}
+          <li class="ketaby-empty">{% translate 'No orders yet.' %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="ketaby-panel">
+      <h2><a href="{% url 'admin:reviews_review_changelist' %}?status__exact=pending">{% translate 'Pending reviews' %}</a></h2>
+      <ul class="ketaby-queue">
+        {% for review in pending_review_list %}
+          <li>
+            <a href="{% url 'admin:reviews_review_change' review.pk %}">{{ review.book.title }}</a>
+            <span class="ketaby-queue-meta">{{ review.rating }}★ · {{ review.user.username }}</span>
+          </li>
+        {% empty %}
+          <li class="ketaby-empty">{% translate 'Nothing awaiting moderation.' %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="ketaby-panel">
+      <h2><a href="{% url 'admin:catalog_book_changelist' %}?stock_level=all_low">{% translate 'Low stock books' %}</a></h2>
+      <ul class="ketaby-queue">
+        {% for book in low_stock_list %}
+          <li>
+            <a href="{% url 'admin:catalog_book_change' book.pk %}">{{ book.title }}</a>
+            <span class="ketaby-queue-meta">{{ book.stock }} left · {{ book.status }}</span>
+          </li>
+        {% empty %}
+          <li class="ketaby-empty">{% translate 'All titles are well stocked.' %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+
+  <section class="ketaby-panel ketaby-models">
+    <h2>{% translate 'Manage' %}</h2>
+    <div class="ketaby-model-grid">
+      {% for app in app_list %}
+        <div class="ketaby-model-app">
+          <h3>{{ app.name }}</h3>
+          <ul>
+            {% for model in app.models %}
+              <li>
+                <a href="{{ model.admin_url }}">{{ model.name }}</a>
+                {% if model.badge_count %}<span class="ketaby-model-badge">{{ model.badge_count }}</span>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,4 @@
+﻿torch==2.14.1+cu126
+transformers==5.26.0
+google-genai==3.8.0
+python-dotenv==1.2.4

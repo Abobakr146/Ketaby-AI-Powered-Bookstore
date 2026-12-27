@@ -1,162 +1,320 @@
-# Ketaby Semantic Search
+# Ketaby — AI-Powered Bookstore (monorepo)
 
-A standalone Python module that finds the books most relevant to a natural-language query. It is part of the Ketaby project and is designed to be imported by other modules.
-
-## What it does
-
-Given a text query, the module:
-
-1. Converts the query into an embedding with `sentence-transformers/all-MiniLM-L6-v2`.
-2. Compares it, using cosine similarity, with the book chunk embeddings that are **already stored** in Supabase (PostgreSQL with pgvector).
-3. Returns the best matching chunk from each book, ranked by similarity.
-
-### Important: stored embeddings
-
-This module **uses the existing MiniLM embeddings** in `vector_schema.book_vectors` (column `embedding_minilm`). It **does not generate, update, or modify** any stored embeddings, and it does not change the database schema. Only the query text is embedded, in memory, at search time. The module runs `SELECT` queries only.
-
-## Project structure
+Ketaby is a bookstore storefront with a Django/Graphene API and a React
+frontend. This repository is organized as a monorepo:
 
 ```
-ketaby-semantic-search/
-├── .env                  # Your local DATABASE_URL (never committed)
-├── .env.example          # Placeholder showing the required variable
-├── .gitignore            # Keeps .env, .venv and caches out of Git
-├── requirements.txt      # Python dependencies
-├── README.md             # This file
-├── run_example.py        # Local script: tests the connection and runs one search
-└── semantic_search/      # The importable package
-    ├── __init__.py       # Exposes semantic_search
-    ├── config.py         # Loads .env; holds DATABASE_URL and MODEL_NAME
-    ├── database.py       # Shared SQLAlchemy engine and connection check
-    └── search.py         # Loads the model and implements semantic_search()
+.
+├── apps/
+│   ├── api/        # Django backend (was the repo root on `ecommerce`)
+│   │   ├── config/         # Django settings (base/dev/prod) + URL routing
+│   │   ├── apps/           # Django apps: core, accounts, catalog, reviews,
+│   │   │                   #   cart, orders, billing, graphql
+│   │   ├── manage.py
+│   │   └── requirements.txt
+│   └── web/        # Vite + React storefront (from `aliragy-patch-2`, refactored)
+│       └── src/
+│           ├── components/ # Header, Footer, BookCard, BookCover, ConciergeChat, ...
+│           ├── context/    # StoreContext (books, bag, wishlist, auth, chat)
+│           ├── data/       # Static UI content (mood shelves, journal fallback)
+│           ├── lib/        # GraphQL -> UI book normalization, pricing, moods
+│           ├── pages/      # Home, Discover, Book, Bag, Checkout, SignIn, Shelf, Concierge
+│           └── services/   # api.js (GraphQL/auth client), recommend.js (concierge)
+├── data/           # ETL scripts + exported Supabase CSV/JSON (from aliragy-patch-2)
+├── services/
+│   └── semantic-search/  # pgvector semantic search over Supabase (optional, heavy deps)
+├── docs/           # digital-bookstore-guide.md
+├── .env.example    # every environment variable, explained
+└── package.json    # root convenience scripts (dev:web / build:web / dev:api)
 ```
 
-## Prerequisites
+Branch provenance: backend history is `ecommerce`; the frontend and the
+`data/` + `semantic_search/` code came from `aliragy-patch-2` and were
+refactored into `apps/web` (see below). Everything lives on `ecommerce` now.
 
-- Python 3.12 (the project is set up for Python 3.12.10)
-- A `DATABASE_URL` for the Ketaby Supabase database. Ask the project owner; never share it in chat, email, or Git.
-- Internet access:
-  - to reach Supabase, and
-  - on the first run only, to download the model from Hugging Face.
+## Quick start
 
-## Installation
+### Local database (Docker Postgres, recommended)
 
-Run these commands from the project root.
-
-**1. Create and activate a virtual environment** (skip if `.venv` already exists)
-
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
+```bash
+docker compose up -d db        # Postgres 16 on 127.0.0.1:5433 (volume: ketaby_pgdata)
 ```
 
-On macOS or Linux, activate with `source .venv/bin/activate` instead.
+`docker-compose.yml` defines only the database; the API and web app run on
+the host. Point Django at it via `apps/api/.env`:
 
-**2. Install the dependencies**
-
-```powershell
-pip install -r requirements.txt
+```
+DB_TARGET=docker
+DATABASE_URL_DOCKER=postgresql://ketaby:ketaby@127.0.0.1:5433/ketaby
 ```
 
-## Configuration (`.env`)
+Set `DB_TARGET=supabase` (with `SUPABASE_DATABASE_URL` in `apps/api/.env`)
+to point the API at Supabase instead. Credentials above are local-dev defaults
+— override with `POSTGRES_*` env vars when running Compose and update
+`DATABASE_URL_DOCKER` to match.
 
-The database URL is read from a local `.env` file, loaded with `python-dotenv`.
+### Backend (apps/api)
 
-1. Copy the template:
+```bash
+python3 -m venv .venv && source .venv/bin/activate   # from repo root or apps/api
+pip install -r apps/api/requirements.txt
+cd apps/api
+python manage.py migrate
+python manage.py seed_journal             # journal Issue 01 article
+python manage.py import_books_from_csv    # 10 books from the Supabase CSV export in data/
+# ...or import the same 10 live from Supabase (see next section)
+python manage.py runserver 127.0.0.1:8000
+```
 
-   ```powershell
-   copy .env.example .env
+`DB_TARGET` in `apps/api/.env` picks the Postgres (`docker` or `supabase`);
+with `DB_TARGET` unset the API uses `DATABASE_URL` if set, otherwise SQLite
+(`apps/api/db.sqlite3`). `DJANGO_SECRET_KEY` is required outside dev
+(`config/settings/dev.py` — the default used by `manage.py` — provides an
+insecure dev fallback). Verified setup: Docker Postgres with the 10
+Supabase-imported books, API on `:8000`.
+
+### Import books from Supabase
+
+The Supabase Postgres database holds the source catalogue in
+`public.books` (+ `public.authors`, `public.topics`,
+`public.related_subjects` and the `books_*` join tables; see the ETL
+scripts under `data/etl/`):
+
+```bash
+cd apps/api
+SUPABASE_DATABASE_URL='postgresql://postgres:<password>@db.klqxfvepuhawgicowoso.supabase.co:5432/postgres' \
+  python manage.py import_books_from_supabase [--dry-run] [--limit N]
+```
+
+This reads `public.books` and upserts each book into the Django catalog
+(title, description, authors, topics/related subjects as categories,
+source average rating/count in `meta_data`). It is idempotent (matched by
+the deterministic slug `supabase-<book_id>`). If `DB_TARGET=supabase`, the
+import writes `catalog_*` tables in that
+database. The command refuses placeholder passwords (`[YOUR-PASSWORD]`).
+Put `SUPABASE_DATABASE_URL=...` in `apps/api/.env` (git-ignored — never in
+the tracked `.env.example`) and the command picks it up automatically.
+
+Note: `db.<ref>.supabase.co` is IPv6-only, so on IPv4-only networks the
+direct connection cannot resolve. The command detects that and falls back
+to the Supabase pooler (`aws-0/aws-1-<region>.pooler.supabase.com:6543`,
+user `postgres.<ref>`), discovering the region by authentication probe.
+Verified live: 10 books imported from project `klqxfvepuhawgicowoso`
+(region `aws-1-eu-west-1`) and re-running creates no duplicates.
+
+Covers: Supabase's `cover_url` points at a private Backblaze bucket (401),
+so the importer probes it and, when unreachable, falls back to the
+publisher's public cover service by ISBN (Springer:
+`media.springernature.com/w1200/springer-static/cover/book/<isbn>.jpg (1200×1811px)`),
+storing the original in `meta_data.source_cover_url`. The storefront
+renders the real cover image when `coverUrl` is present and falls back to
+its generated text cover for books without one.
+
+Pricing: Supabase has no price column, so books without an explicit price
+are assigned a stable fallback list price ($29.99–$54.99) at import time;
+existing prices are preserved on re-import and can be edited in Django
+admin / the DB.
+
+> ⚠️ A live import needs the real Supabase database password (Supabase
+> dashboard → Project Settings → Database). Until then,
+> `import_books_from_csv` imports the cached export
+> (`data/etl/books_database_csv_etl/results/books_database.csv`, 10 books).
+
+### Import PDFs and covers from Backblaze B2
+
+The private bucket `ketaby-ai-bookstore` holds one `.pdf`, one `_cover.jpg`
+and one `_metadata.json` per book (10 books). With `B2_KEY_ID`,
+`B2_APPLICATION_KEY` and `B2_BUCKET_NAME` set in `apps/api/.env`:
+
+```bash
+cd apps/api
+python manage.py import_books_from_backblaze [--dry-run]
+```
+
+It matches each PDF to its catalog book (by the `source_cover_url` basename,
+ISBN, then title) and sets `cover_url` to `/api/b2/<slug>/cover/` plus
+`meta_data["pdf_url"] = "/api/b2/<slug>/download/"`, with the B2 file names
+and sizes in `meta_data`. Because the bucket is private, Django resolves
+those stable URLs on each request — covers redirect to a short-lived signed
+B2 URL, PDFs are streamed as `application/pdf` attachments. The credentials
+never reach the browser. Book pages show a "Download PDF" link when a PDF is
+available.
+
+### Frontend (apps/web)
+
+```bash
+cd apps/web
+npm install
+cp ../../.env.example .env.local   # optional: uncomment VITE_API_URL there
+npm run dev                        # http://localhost:5174 (5174, not 5173 — see vite.config.js)
+npm run build                       # production bundle in dist/
+```
+
+Or from the repo root: `npm run dev:web` / `npm run build:web` / `npm run dev:api`.
+
+## How frontend and backend are linked
+
+- **Catalogue (real):** `StoreContext` loads books from the GraphQL
+  `books` query (`apps/api` `/graphql/`, proxied by Vite / CSRF token flow
+  in `src/services/api.js`) and normalizes them in `src/lib/books.js`.
+  There is no bundled placeholder catalogue: if the API is unreachable the
+  shelves stay empty and the UI shows an error notice. Book detail,
+  search/filter/sort, ratings (annotated review aggregates, falling back to
+  import metadata) all work off the loaded catalogue. Server-side
+  `books(search:, category_slug:, language_code:, format:, min_rating:, sort:)`
+  is also implemented.
+- **Auth (real):** `/api/auth/register|signin|signout|me/` (Django session
+  cookie). Sign-in/sign-up pages call these; the header/shelf reflect the
+  session. Google sign-in is implemented (OAuth 2.0 Authorization Code flow,
+  see below); password-reset is not configured and says so.
+- **Reviews (real):** `bookReviews` query + `createReview` / `updateReview`
+  mutations (sign-in required to publish; signed-out notes stay on the device).
+  New and edited reviews are screened by the AI comments-moderation service
+  (`ai_features/comments_moderation`, imported from
+  `feature/comments-moderation`): `APPROVE` publishes immediately, `REVIEW`
+  goes to the admin moderation queue, and `REJECT` is withheld from the
+  storefront (`REVIEW_MODERATION_ENABLED=0` disables screening).
+- **Bag/wishlist:** guest state persisted in `localStorage`.
+- **Checkout (real):** `createOrder` mutation records the order (items,
+  prices, FOLIO10 promo, 8% tax) server-side for API books; any local-only
+  items are labelled as such. Card inputs are display-only and are never
+  sent to/stored by the server.
+- **Concierge:** keyword scoring over the loaded catalogue
+  (`src/services/recommend.js`, generalizing the original hard-coded
+  demo branches). The pgvector semantic-search service in
+  `services/semantic-search/` is the planned upgrade and is not yet wired
+  into the API.
+
+Shelf data is real: reading-list status/rating/finished-date per book
+(`UserBook`), stats and reading DNA derived from it, latest note = the
+reader's newest review, preferences/profile stored on the user.
+The journal section/modal reads `JournalArticle` rows (seeded Issue 01;
+bundled text only as an offline fallback).
+Still not wired: password reset (no mail credentials — the UI says so),
+server-side cart sync (the bag is a persisted guest cart; checkout posts a
+real order), and the pgvector semantic-search concierge upgrade.
+
+## Google sign-in
+
+Email/password auth works with no configuration. Google sign-in needs OAuth
+credentials:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials)
+   create an **OAuth client ID** of type *Web application*.
+2. Add `http://localhost:5174/api/auth/google/callback/` to **Authorized
+   redirect URIs** (it must match `GOOGLE_REDIRECT_URI` exactly).
+3. Put the credentials in `apps/api/.env`:
+
+   ```
+   GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=...
    ```
 
-   On macOS or Linux, use `cp .env.example .env`.
+4. Restart the API. The button on the sign-in page then starts the flow
+   instead of reporting that it is unconfigured.
 
-2. Open `.env` and replace the placeholder with the real value:
+The implementation lives in `apps/api/apps/accounts/google.py` and adds no
+new dependencies: it exchanges the authorization code for an access token and
+reads the profile from Google's OpenID Connect userinfo endpoint, so no local
+JWT signature verification is needed. Accounts are linked to an existing
+password account only when Google reports `email_verified`, and Google-created
+accounts get an unusable password. Run `python manage.py migrate` after
+pulling this change (it adds `accounts.User.google_id`).
 
-   ```
-   DATABASE_URL=postgresql://USER:PASSWORD@HOST:PORT/DATABASE
-   ```
+To test without touching the real Google endpoints:
 
-   If the password contains special characters, it must be URL-encoded.
-
-Safety rules:
-
-- **Never commit `.env`.** It is listed in `.gitignore`. After creating it, run `git status` and confirm that `.env` does not appear.
-- **Never paste the URL** into chat, screenshots, issues, or code.
-- Only `.env.example`, which contains no real values, belongs in Git.
-- If `DATABASE_URL` is already set in your system environment, that value takes priority over `.env`.
-
-## Test the connection and run the example
-
-From the project root, with the virtual environment active:
-
-```powershell
-python run_example.py
+```bash
+cd apps/api && python manage.py test apps.accounts
 ```
 
-The script:
+## Automatic review moderation
 
-1. Tests the database connection with `SELECT 1`.
-2. Runs one real search query and prints the results.
+Reviews submitted through `createReview` and edited through `updateReview`
+are screened by the comments-moderation pipeline in
+`ai_features/comments_moderation/` (from the `feature/comments-moderation`
+branch). The adapter lives in `apps/api/apps/reviews/moderation.py`:
 
-The first run is slower because the model is loaded (and downloaded the first time). If an error occurs, the script prints the error type and the first line of the message with the password hidden. It never prints `DATABASE_URL`.
+| Service decision | Review status | Visible on storefront |
+| --- | --- | --- |
+| `APPROVE` | `published` | Yes |
+| `REVIEW` | `pending` | No — enters the `/admin/` queue |
+| `REJECT` | `rejected` | No — reader can edit and resubmit |
 
-## Using the function
+Each review stores the human-readable `moderation_reason`, shown as the
+**Moderation note** column in Django admin. Rating-only edits do not re-run
+moderation; changing the title or body does.
 
-Run your code from the project root, or make sure the `semantic_search` folder is on Python's import path.
+Enable the AI pipeline:
 
-```python
-from semantic_search import semantic_search
-
-results = semantic_search("How can thermal behavior affect machine tool precision?", top_k=5)
-print(results[["book_id", "book_name", "similarity"]])
+```bash
+pip install -r ai_features/comments_moderation/requirements.txt
+# then set GEMINI_API_KEY=... in apps/api/.env (or
+# ai_features/comments_moderation/.env) and restart the API
 ```
 
-### Function signature
+The Hugging Face models load lazily on the first moderated review, so Django
+starts and tests run without them. If the ML dependencies, API key, or models
+are unavailable (or anything in the backend fails), the review **fails closed**
+to `pending` with a reason such as
+`Automatic moderation unavailable (ModuleNotFoundError)` instead of being
+published unmoderated. Set `REVIEW_MODERATION_ENABLED=0` in `apps/api/.env`
+for offline development if you want reviews to publish without screening.
 
-```python
-semantic_search(query: str, top_k: int = 5) -> pd.DataFrame
+`python manage.py test apps.reviews` exercises the integration with the AI
+backend mocked; the pure rule/decision helpers are tested directly.
+
+## API surface (apps/api)
+
+- `GET /api/health/` — `{status, publishedBooks}`
+- `GET /api/csrf/` — sets the CSRF cookie for the SPA
+- `POST /api/newsletter/` — store a newsletter signup `{email}`
+- `POST /api/auth/register/`, `.../signin/`, `.../signout/` · `GET /api/auth/me/`
+  (payload includes parsed `preferences`)
+- `GET /api/auth/google/status/` · `/login/` · `/callback/` — Google OAuth 2.0
+- `POST /graphql/` — queries: `books`, `book`, `categories`, `authors`,
+  `bookReviews`, `journalArticles`, `myReadingList`, `myReviews`;
+  mutations: `createReview`, `createOrder` (incl. server-side `FOLIO10`
+  promo), `setReadingStatus`, `removeReadingStatus`,
+  `updatePreferences`, `updateProfile`
+- Django admin at `/admin/` — Ketaby operations dashboard and fulfillment/moderation tools (see below)
+
+GraphiQL is served at `/graphql/` when `DEBUG` is on (dev settings).
+
+## Admin panel (`/admin/`)
+
+Enhanced built-in Django admin (no new frontend app or Python dependencies).
+Create a superuser first:
+
+```bash
+cd apps/api
+python manage.py createsuperuser
+python manage.py bootstrap_admin_groups   # idempotent staff groups
 ```
 
-| Parameter | Description |
-|---|---|
-| `query` | The search text. |
-| `top_k` | Maximum number of books to return (default 5). |
+Sign in at `http://localhost:5174/admin/` (Vite proxies `/admin`, `/static`,
+`/media` to the API) or `http://127.0.0.1:8000/admin/`.
 
-### Returned DataFrame
+- **Dashboard:** KPI cards (published books, low/out of stock, orders today /
+  7 days, pending reviews, newsletter subscribers), a 7-day order/revenue bar
+  chart, and Latest Orders / Pending Reviews / Low Stock queues. Revenue totals
+  and user count are visible to superusers only.
+- **Catalog:** cover thumbnails, stock badges, low-stock and missing-price
+  filters, search across authors/publishers, status actions (publish with
+  incomplete-price/stock warning), and confirmed bulk `Set stock to N`,
+  `Restock by N`, `Set price` actions. Non-superusers cannot edit import-managed
+  fields (`meta_data`, `drm_protected`, `subscription_eligible`) or slugs.
+- **Orders:** `Mark placed`, `Mark fulfilled`, and `Cancel & restock` actions;
+  order status changes are validated against allowed transitions and **cancelling
+  restores `Book.stock` atomically** (checkout history stays read-only, deletion
+  is superuser-only). Custom bulk actions and transitions are recorded in
+  `django_admin_log`.
+- **Reviews:** pending-first moderation queue, helpful-vote count and inline,
+  audited publish/pending/reject actions, superuser-only deletion, and a
+  read-only **Moderation note** showing why the AI service queued/rejected a
+  review.
+- **Staff groups:** `bootstrap_admin_groups` creates *Catalog & Orders Staff*
+  (view/change on catalog, orders, reviews; no delete or accounts access) and
+  *Moderators* (`view_review`, `change_review`). Accounts/address PII is
+  superuser-only.
 
-| Column | Description |
-|---|---|
-| `book_id` | ID of the book in `public.books`. |
-| `book_name` | Title of the book. |
-| `chunk_title` | Label of the best matching chunk (for example, `Chunk 279`). |
-| `chunk_text` | Text of the best matching chunk. |
-| `similarity` | Cosine similarity (`1 - cosine distance`); higher means more similar. |
-
-Rows are ordered by `similarity`, highest first. Each row is a different book.
-
-## How the search works
-
-- **Model:** `sentence-transformers/all-MiniLM-L6-v2`, loaded once when the package is first imported. The query embedding is normalized (`normalize_embeddings=True`).
-- **Data:** `vector_schema.book_vectors` (column `embedding_minilm`, `vector(384)`), joined to `public.books` on `book_id`.
-- **Ranking:** the single best chunk per book is selected with `DISTINCT ON (book_id)` using cosine distance (`<=>`). Books are then ordered by that chunk's similarity.
-- **Connection:** SQLAlchemy with the `psycopg` (v3) driver, `prepare_threshold=None` and `pool_pre_ping=True`. One engine is shared across calls.
-
-## Known limitations
-
-These are documented rather than changed:
-
-- **One row per book.** The database currently holds 10 books, so at most 10 rows are returned, even if `top_k` is larger.
-- **No score threshold.** Queries unrelated to the books still return results, with low similarity scores.
-- **No input validation.** An empty query or an invalid `top_k` is not checked.
-- **Long chunks.** MiniLM reads at most 256 tokens, so the stored embeddings likely represent only the beginning of each chunk.
-- **Startup time.** Importing the package loads the model, which takes time and needs internet access on the first run.
-- **No timeout or read-only mode.** The code does not set a query timeout or a read-only transaction. It issues only `SELECT` statements.
-
-## Troubleshooting
-
-| Problem | Likely cause |
-|---|---|
-| `DATABASE_URL is not set` | `.env` is missing, is not in the project root, or has no `DATABASE_URL` line. |
-| `Connection failed` | Wrong URL or password, or the database is not reachable from your network. |
-| `ModuleNotFoundError: semantic_search` | The script is not being run from the project root. |
-| Slow first start | The model is being downloaded and loaded. |
+See `docs/admin-panel-build-plan.md` for the full design and test checklist.

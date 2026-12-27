@@ -1,0 +1,27 @@
+{% extends "admin/base.html" %}
+{% load i18n static %}
+
+{% block title %}{{ title }} | {{ site_title|default:_('Ketaby Admin') }}{% endblock %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'admin/css/ketaby_admin.css' %}">
+{% endblock %}
+
+{% block branding %}
+  <div id="site-name" class="ketaby-brand">
+    <a href="{% url 'admin:index' %}">{{ site_header|default:_('Ketaby Administration') }}</a>
+  </div>
+{% endblock %}
+
+{% block nav-global %}
+  <div class="ketaby-nav-global">
+    <a href="/" class="ketaby-storefront-link" target="_blank" rel="noopener">{% translate 'View storefront' %}</a>
+    {% if pending_reviews %}
+      <a class="ketaby-nav-badge" href="{% url 'admin:reviews_review_changelist' %}?status__exact=pending">{{ pending_reviews }} pending reviews</a>
+    {% endif %}
+    {% if low_stock %}
+      <a class="ketaby-nav-badge" href="{% url 'admin:catalog_book_changelist' %}?stock_level=all_low">{{ low_stock }} low stock</a>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{
+  "name": "ketaby-monorepo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Ketaby bookstore monorepo: apps/web (Vite + React storefront) + apps/api (Django + Graphene backend).",
+  "scripts": {
+    "dev:web": "npm --prefix apps/web run dev",
+    "build:web": "npm --prefix apps/web run build",
+    "preview:web": "npm --prefix apps/web run preview",
+    "dev:api": "python3 apps/api/manage.py runserver 127.0.0.1:8000"
+  }
+}
