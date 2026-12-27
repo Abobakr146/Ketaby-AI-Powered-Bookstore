@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, Download, Heart, Flag, Pencil, ThumbsUp, Trash2 } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Heart, Flag, Pencil, ThumbsUp, Trash2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
 import {
   formatPrice,
@@ -23,6 +23,7 @@ export default function BookPage() {
     activeBookId,
     books,
     navigateTo,
+    openReader,
     addToBag,
     toggleWishlist,
     wishlist,
@@ -366,17 +367,28 @@ export default function BookPage() {
             </button>
           </div>
 
-          {book.pdfUrl && (
-            <a
-              href={book.pdfUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#2F4A3C] underline decoration-[#2F4A3C]/30 underline-offset-[5px] hover:text-[#243A2E]"
+          {book.readerAccess?.canRead ? (
+            <button
+              type="button"
+              onClick={() => openReader(book.id)}
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[3px] bg-[#D8BD8A] text-[#1E2922] text-[12.5px] font-semibold uppercase tracking-[0.08em] hover:bg-[#C9AB74] transition-colors cursor-pointer"
             >
-              <Download className="w-4 h-4" />
-              <span>Download PDF{book.pdfSize ? ` · ${book.pdfSize}` : ''}</span>
-            </a>
-          )}
+              <BookOpen className="w-4 h-4" />
+              <span>
+                {book.readerAccess.progressPage
+                  ? `Continue reading · page ${book.readerAccess.progressPage}`
+                  : book.readerAccess.progressBps > 0
+                    ? `Continue reading · ${Math.round(book.readerAccess.progressBps / 100)}%`
+                    : 'Read PDF in browser'}
+              </span>
+            </button>
+          ) : book.readerAccess?.hasPdf ? (
+            <p className="text-[12px] text-[#5A5347]">
+              {user
+                ? 'This edition includes an in-browser PDF. It unlocks with your purchase.'
+                : 'This edition includes an in-browser PDF. Sign in when you buy to read it here.'}
+            </p>
+          ) : null}
 
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-3">

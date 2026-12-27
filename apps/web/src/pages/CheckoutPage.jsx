@@ -11,7 +11,17 @@ const INPUT_CLASS =
 const LABEL_CLASS = 'block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5A5347] mb-1.5';
 
 export default function CheckoutPage() {
-  const { bag, booksById, navigateTo, clearBag, totals, user, promoApplied } = useStore();
+  const {
+    bag,
+    booksById,
+    navigateTo,
+    openReader,
+    clearBag,
+    totals,
+    user,
+    promoApplied,
+    refreshBooks,
+  } = useStore();
 
   const [checkoutEmail, setCheckoutEmail] = useState(user?.email || '');
   const [firstName, setFirstName] = useState(user?.firstName || '');
@@ -29,12 +39,21 @@ export default function CheckoutPage() {
   const [orderNote, setOrderNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
+  const [placedReaderBookId, setPlacedReaderBookId] = useState(null);
 
   const visibleItems = bag.filter((item) => booksById[item.id]);
+  const hasDigitalItem = visibleItems.some(
+    (item) => booksById[item.id]?.readerAccess?.hasPdf
+  );
+  const needsReaderSignIn = !user && hasDigitalItem;
 
   const placeOrder = async (e) => {
     e.preventDefault();
     setCheckoutError('');
+    if (needsReaderSignIn) {
+      setCheckoutError('Sign in to purchase books with an in-browser PDF edition.');
+      return;
+    }
     setSubmitting(true);
 
     // Orders are placed through the backend `createOrder` mutation, which is
@@ -74,11 +93,18 @@ export default function CheckoutPage() {
     }
 
     setSubmitting(false);
+    const readableItem = user
+      ? visibleItems.find((item) => booksById[item.id]?.readerAccess?.hasPdf)
+      : null;
+    setPlacedReaderBookId(readableItem ? readableItem.id : null);
     clearBag();
     setOrderPlaced(true);
     setOrderNote(
       `Order #${placedOrder.id} confirmed — total ${formatPrice(placedOrder.totalPrice)}.`
     );
+    // Refresh Book.readerAccess so returning to the book page (or opening the
+    // reader right away) reflects the newly granted entitlement.
+    refreshBooks().catch(() => {});
   };
 
   return (
@@ -120,6 +146,24 @@ export default function CheckoutPage() {
           </p>
           {orderNote && <p className="text-[12.5px] text-[#5A5347]">{orderNote}</p>}
           <div className="flex items-center justify-center gap-3 flex-wrap">
+            {user && placedReaderBookId && (
+              <button
+                type="button"
+                onClick={() => openReader(placedReaderBookId)}
+                className="px-6 py-3 rounded-[3px] bg-[#D8BD8A] text-[#1E2922] text-[12.5px] font-semibold uppercase tracking-[0.08em] hover:bg-[#C9AB74] transition-colors cursor-pointer"
+              >
+                Start reading
+              </button>
+            )}
+            {user && (
+              <button
+                type="button"
+                onClick={() => navigateTo('library')}
+                className="px-6 py-3 rounded-[3px] border border-[#2F4A3C] text-[#2F4A3C] text-[12.5px] font-semibold uppercase tracking-[0.08em] hover:bg-[#2F4A3C] hover:text-[#F5F0E6] transition-colors cursor-pointer"
+              >
+                View your library
+              </button>
+            )}
             {user && (
               <button
                 type="button"
@@ -155,6 +199,26 @@ export default function CheckoutPage() {
         </div>
       ) : (
         <form onSubmit={placeOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-9 items-start">
+          {needsReaderSignIn && (
+            <div className="lg:col-span-12 flex flex-wrap items-center justify-between gap-4 rounded-[5px] border border-[#2F4A3C]/25 bg-[#D5DED2] px-5 py-4">
+              <div>
+                <div className="font-serif text-[18px] font-semibold text-[#243A2E]">
+                  Sign in to unlock your digital edition
+                </div>
+                <p className="mt-0.5 text-[13px] text-[#3D372E]">
+                  Your bag includes a book with an in-browser PDF. Sign in so the
+                  purchase is saved to your reading account.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigateTo('signin')}
+                className="px-5 py-2.5 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12px] font-semibold uppercase tracking-[0.07em] hover:bg-[#243A2E] transition-colors cursor-pointer"
+              >
+                Sign in
+              </button>
+            </div>
+          )}
           <div className="lg:col-span-7 space-y-9">
             <div className="space-y-3">
               <h2 className="font-serif text-[21px] font-semibold flex items-baseline gap-2.5">
@@ -441,11 +505,15 @@ export default function CheckoutPage() {
 
               <button
                 type="submit"
-                disabled={submitting}
-                className="w-full py-3.5 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12.5px] font-semibold uppercase tracking-[0.08em] inline-flex items-center justify-center gap-2 hover:bg-[#243A2E] transition-colors cursor-pointer disabled:opacity-60"
+                disabled={submitting || needsReaderSignIn}
+                className="w-full py-3.5 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12.5px] font-semibold uppercase tracking-[0.08em] inline-flex items-center justify-center gap-2 hover:bg-[#243A2E] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <span>
-                  {submitting ? 'Placing order…' : `Pay ${formatPrice(totals.grandTotal)} & place order`}
+                  {needsReaderSignIn
+                    ? 'Sign in to purchase'
+                    : submitting
+                      ? 'Placing order…'
+                      : `Pay ${formatPrice(totals.grandTotal)} & place order`}
                 </span>
                 <ArrowUpRight className="w-4 h-4" />
               </button>

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ArrowUpRight, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowUpRight, BookOpen, Sparkles } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
 import { formatDateLong, readingDNA } from '../lib/books.js';
 import * as api from '../services/api.js';
@@ -20,6 +20,7 @@ export default function ShelfPage() {
   const {
     booksById,
     navigateTo,
+    openReader,
     user,
     signOut,
     showToast,
@@ -55,6 +56,26 @@ export default function ShelfPage() {
   });
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [continueEntries, setContinueEntries] = useState([]);
+
+  useEffect(() => {
+    if (!user) {
+      setContinueEntries([]);
+      return undefined;
+    }
+    let cancelled = false;
+    api
+      .fetchContinueReading(8)
+      .then((entries) => {
+        if (!cancelled) setContinueEntries(entries);
+      })
+      .catch(() => {
+        if (!cancelled) setContinueEntries([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   if (!user) {
     return (
@@ -193,6 +214,69 @@ export default function ShelfPage() {
         ))}
       </div>
 
+      {continueEntries.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <div className="eyebrow text-[10px] text-[#2F4A3C] mb-1">Your digital library</div>
+              <h2 className="font-serif text-[24px] font-semibold">Continue reading</h2>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            {continueEntries.map((entry) => {
+              const percent = Math.max(
+                1,
+                Math.round(Number(entry.progress?.progressBps || 0) / 100)
+              );
+              const author = (entry.book.author || []).map((a) => a.name).join(', ');
+              return (
+                <button
+                  key={entry.book.id}
+                  type="button"
+                  onClick={() => openReader(entry.book.id)}
+                  className="flex items-center gap-4 rounded-[5px] border border-[#DBD1BF] bg-[#FCFAF5] p-3.5 text-left transition-colors hover:border-[#2F4A3C] hover:bg-[#F7F2E7] cursor-pointer"
+                >
+                  {entry.book.coverUrl ? (
+                    <img
+                      src={entry.book.coverUrl}
+                      alt=""
+                      loading="lazy"
+                      className="h-[76px] w-[52px] shrink-0 rounded-[2px] border border-[#DBD1BF] object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-[76px] w-[52px] shrink-0 items-center justify-center rounded-[2px] border border-[#DBD1BF] bg-[#EDE5D6] text-[#8A8072]">
+                      <BookOpen className="h-4 w-4" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="line-clamp-2 font-serif text-[17px] font-semibold leading-snug text-[#26231D]">
+                      {entry.book.title}
+                    </div>
+                    {author && (
+                      <div className="truncate text-[12px] text-[#8A8072]">{author}</div>
+                    )}
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5DCCB]">
+                      <div
+                        className="h-full rounded-full bg-[#2F4A3C]"
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] font-medium text-[#5A5347]">
+                      <span>
+                        Page {entry.progress?.page || 1} · {percent}%
+                      </span>
+                      <span className="font-semibold uppercase tracking-[0.05em] text-[#2F4A3C]">
+                        Continue →
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-7 border-b border-[#DBD1BF]">
         {['My books', 'Ratings & reviews', 'Reading preferences', 'Account settings'].map((tab) => (
           <button
@@ -310,15 +394,6 @@ export default function ShelfPage() {
               </button>
             </div>
 
-            <div className="bg-[#D5DED2] rounded-[6px] border border-[#2F4A3C]/15 p-7 space-y-2.5">
-              <div className="flex items-center gap-2 font-serif font-semibold text-[17px]">
-                <Sparkles className="w-4 h-4 text-[#2F4A3C]" />
-                <span>Better with every book</span>
-              </div>
-              <p className="reading-text text-[15px] text-[#3D372E] leading-[1.55]">
-                Your ratings help your AI concierge find stories that feel like you.
-              </p>
-            </div>
           </div>
 
           <div className="lg:col-span-8 space-y-8">

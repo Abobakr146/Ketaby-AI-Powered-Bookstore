@@ -22,6 +22,31 @@ const StoreContext = createContext(null);
 
 const CART_SYNC_PENDING_KEY = 'ketaby-cart-sync-pending-v1';
 const CART_SYNC_ERROR = 'Bag saved on this device — could not sync to your account.';
+const READER_RETURN_KEY = 'ketaby-reader-return-v1';
+const READER_PATH_RE = /^\/read\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+
+function readerIdFromPath() {
+  if (typeof window === 'undefined') return null;
+  const match = window.location.pathname.match(READER_PATH_RE);
+  return match ? match[1] : null;
+}
+
+function readReaderReturn() {
+  try {
+    const value = window.sessionStorage.getItem(READER_RETURN_KEY);
+    return value && isUuid(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearReaderReturn() {
+  try {
+    window.sessionStorage.removeItem(READER_RETURN_KEY);
+  } catch {
+    // sessionStorage may be unavailable; nothing to clear.
+  }
+}
 
 const INITIAL_MESSAGES = [
   {
@@ -63,9 +88,13 @@ function toQtyMap(items) {
 }
 
 export function StoreProvider({ children }) {
-  // Page routing state: 'home' | 'discover' | 'book' | 'signin' | 'shelf' | 'bag' | 'checkout' | 'concierge'
+  // Page routing state: 'home' | 'discover' | 'book' | 'signin' | 'shelf' | 'library' | 'bag' | 'checkout' | 'concierge'
+  // The reader is an overlay route (`/read/<bookUuid>`) rendered without the
+  // storefront header/footer; `page` stays intact underneath so closing the
+  // reader returns to the page the reader opened from.
   const [page, setPage] = useState('home');
   const [activeBookId, setActiveBookId] = useState(null);
+  const [readerBookId, setReaderBookId] = useState(() => readerIdFromPath());
 
   // Catalogue: loaded from the GraphQL API (apps/api). No bundled fake books
   // — if the API is unreachable the shelves stay empty and the UI says so.
@@ -339,7 +368,69 @@ export function StoreProvider({ children }) {
   );
 
   // --- Navigation ------------------------------------------------------------
+  const openReader = useCallback((bookId) => {
+    if (!isUuid(bookId)) return;
+    const target = `/read/${bookId}`;
+    if (window.location.pathname !== target) {
+      window.history.pushState({ ketabyReader: true }, '', target);
+    }
+    setReaderBookId(bookId);
+  }, []);
+
+  const closeReader = useCallback(() => {
+    const id = readerBookId;
+    if (window.location.pathname.startsWith('/read/')) {
+      // Storefront pages are state-based and have no deep-link URLs; replace
+      // the reader path so a refresh lands on the storefront again.
+      window.history.replaceState({}, '', '/');
+    }
+    setReaderBookId(null);
+    clearReaderReturn();
+    if (id) {
+      const exists = books.some((book) => book.id === id);
+      if (exists) {
+        setActiveBookId(id);
+        setPage((prev) => (prev === 'signin' ? 'shelf' : 'book'));
+      } else if (page === 'home' && user) {
+        setPage('shelf');
+      }
+    }
+    refreshBooks().catch(() => {});
+  }, [readerBookId, books, page, user, refreshBooks]);
+
+  // Leaving the reader to sign in: remember where to return, move to the
+  // existing sign-in page, and drop the /read URL until auth succeeds.
+  const startReaderSignIn = useCallback((bookId) => {
+    if (isUuid(bookId)) {
+      try {
+        window.sessionStorage.setItem(READER_RETURN_KEY, bookId);
+      } catch {
+        // Sign-in still works; it just returns to the shelf.
+      }
+    }
+    if (window.location.pathname.startsWith('/read/')) {
+      window.history.replaceState({}, '', '/');
+    }
+    setReaderBookId(null);
+    setPage('signin');
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const consumeReaderReturn = useCallback(() => {
+    const id = readReaderReturn();
+    clearReaderReturn();
+    return id;
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => setReaderBookId(readerIdFromPath());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const navigateTo = useCallback((nextPage, bookId = null) => {
+    clearReaderReturn();
+    setReaderBookId(null);
     if (bookId) setActiveBookId(bookId);
     setPage(nextPage);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -625,10 +716,23 @@ export function StoreProvider({ children }) {
     }
     (async () => {
       const [wishlistOk, bagOk] = await mergeGuestData();
+      const returnBookId = consumeReaderReturn();
       navigateTo('shelf');
+      refreshBooks().catch(() => {});
+      if (returnBookId) openReader(returnBookId);
       if (wishlistOk && bagOk) showToast('Signed in with Google');
     })();
-  }, [authReturn, sessionChecked, user, navigateTo, showToast, mergeGuestData]);
+  }, [
+    authReturn,
+    sessionChecked,
+    user,
+    navigateTo,
+    openReader,
+    consumeReaderReturn,
+    refreshBooks,
+    showToast,
+    mergeGuestData,
+  ]);
 
   const signIn = useCallback(
     async (email, password) => {
@@ -638,9 +742,11 @@ export function StoreProvider({ children }) {
       // Fold the guest bag/wishlist into the new account before resolving so
       // they are ready when the caller navigates away.
       await mergeGuestData();
+      // Viewer-specific readerAccess flags change after sign-in.
+      refreshBooks().catch(() => {});
       return signedInUser;
     },
-    [mergeGuestData]
+    [mergeGuestData, refreshBooks]
   );
 
   const register = useCallback(
@@ -649,9 +755,10 @@ export function StoreProvider({ children }) {
       setUser(registeredUser);
       serverBagRef.current = null;
       await mergeGuestData();
+      refreshBooks().catch(() => {});
       return registeredUser;
     },
-    [mergeGuestData]
+    [mergeGuestData, refreshBooks]
   );
 
   const signOut = useCallback(async () => {
@@ -664,7 +771,8 @@ export function StoreProvider({ children }) {
     serverBagRef.current = null;
     pendingCartSync.current = false;
     writeStored(CART_SYNC_PENDING_KEY, null);
-  }, []);
+    refreshBooks().catch(() => {});
+  }, [refreshBooks]);
 
   // --- Concierge ------------------------------------------------------------------
   const sendConciergeMessage = useCallback(
@@ -700,6 +808,12 @@ export function StoreProvider({ children }) {
     setPage,
     navigateTo,
     scrollToHomeSection,
+    readerBookId,
+    openReader,
+    closeReader,
+    startReaderSignIn,
+    consumeReaderReturn,
+    sessionChecked,
     activeBookId,
     setActiveBookId,
     activeBook,

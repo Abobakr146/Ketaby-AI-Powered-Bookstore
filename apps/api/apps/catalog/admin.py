@@ -11,7 +11,7 @@ from django.utils.html import format_html
 from django.utils.translation import ngettext
 
 from apps.catalog.enums import BookStatus
-from apps.catalog.models import Author, Book, Category, Publisher
+from apps.catalog.models import Author, Book, Category, DigitalAsset, Publisher
 from apps.catalog.services import restock, set_price, set_status, set_stock
 from apps.core.admin_utils import log_bulk_action
 
@@ -321,3 +321,64 @@ class CategoryAdmin(admin.ModelAdmin):
 class PublisherAdmin(admin.ModelAdmin):
     list_display = ("name", "website_url", "created_at")
     search_fields = ("name",)
+
+
+@admin.register(DigitalAsset)
+class DigitalAssetAdmin(admin.ModelAdmin):
+    """Read-only view of immutable digital files. Rows are created by importers."""
+
+    list_display = (
+        "book",
+        "format",
+        "version_label",
+        "size_bytes",
+        "is_active",
+        "position",
+        "created_at",
+    )
+    list_filter = ("format", "is_active", "created_at")
+    search_fields = ("book__title", "file_name", "sha256", "version_label")
+    list_select_related = ("book",)
+    readonly_fields = (
+        "id",
+        "book",
+        "format",
+        "mime_type",
+        "file_name",
+        "size_bytes",
+        "sha256",
+        "version_label",
+        "is_active",
+        "position",
+        "created_at",
+        "storage_bucket",
+        "storage_key",
+    )
+
+    def get_fields(self, request, obj=None):
+        fields = [
+            "id",
+            "book",
+            "format",
+            "mime_type",
+            "file_name",
+            "size_bytes",
+            "sha256",
+            "version_label",
+            "is_active",
+            "position",
+            "created_at",
+        ]
+        # Storage coordinates stay visible to superusers only.
+        if request.user.is_superuser:
+            fields += ["storage_bucket", "storage_key"]
+        return fields
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

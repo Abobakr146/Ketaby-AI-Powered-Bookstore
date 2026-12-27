@@ -15,7 +15,15 @@ function friendlyError(error) {
 }
 
 export default function SignInPage() {
-  const { books, navigateTo, signIn, register, showToast } = useStore();
+  const {
+    books,
+    navigateTo,
+    signIn,
+    register,
+    showToast,
+    consumeReaderReturn,
+    openReader,
+  } = useStore();
   const [signInMode, setSignInMode] = useState('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -62,7 +70,11 @@ export default function SignInPage() {
           signedInUser.firstName || signedInUser.username
         }`
       );
+      // If the reader gate sent the visitor here, reopen the book; otherwise
+      // keep the existing post-sign-in destination (the shelf).
+      const returnBookId = consumeReaderReturn();
       navigateTo('shelf');
+      if (returnBookId) openReader(returnBookId);
     } catch (err) {
       setError(friendlyError(err));
     } finally {

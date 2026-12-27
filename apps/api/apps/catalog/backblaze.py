@@ -7,6 +7,7 @@ B2_KEY_ID, B2_APPLICATION_KEY and B2_BUCKET_NAME in apps/api/.env.
 import base64
 import json
 import os
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -14,9 +15,24 @@ import urllib.request
 
 AUTH_URL = "https://api.backblazeb2.com/b2api/v2/b2_authorize_account"
 
+# Account authorization and download tokens are valid for hours. Sharing them
+# across B2Client instances avoids re-authorizing with Backblaze on every range
+# request (the reader makes many small byte-range requests per document).
+_CACHE_LOCK = threading.Lock()
+_SESSION_CACHE = {}
+_DOWNLOAD_TOKEN_CACHE = {}
+
 
 class B2Error(Exception):
     """Raised when configuration or a B2 API call fails."""
+
+
+class B2HTTPError(B2Error):
+    """A B2 download request returned an HTTP error status."""
+
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
 
 
 def _json_request(url, payload=None, token=None, basic=None, method=None):
@@ -53,8 +69,17 @@ class B2Client:
         self._download_token_expires = 0
 
     def _session(self):
-        if self._auth and time.time() < self._auth_expires:
+        now = time.time()
+        if self._auth and now < self._auth_expires:
             return self._auth
+        cache_key = (self.key_id, self.application_key, self.bucket_name)
+        with _CACHE_LOCK:
+            cached = _SESSION_CACHE.get(cache_key)
+            if cached and now < cached[0]:
+                self._auth = cached[1]
+                self._auth_expires = cached[0]
+                return self._auth
+
         info = _json_request(AUTH_URL, basic=(self.key_id, self.application_key))
         bucket_id = (info.get("allowed") or {}).get("bucketId")
         if not bucket_id:
@@ -71,6 +96,8 @@ class B2Client:
         self._auth = info
         self._auth_expires = time.time() + 12 * 3600
         self._download_token = None
+        with _CACHE_LOCK:
+            _SESSION_CACHE[cache_key] = (self._auth_expires, info)
         return info
 
     def raw_url(self, file_name):
@@ -96,9 +123,18 @@ class B2Client:
         return names
 
     def _file_download_token(self):
-        if self._download_token and time.time() < self._download_token_expires:
+        now = time.time()
+        if self._download_token and now < self._download_token_expires:
             return self._download_token
         session = self._session()
+        cache_key = (self.key_id, session["bucketId"])
+        with _CACHE_LOCK:
+            cached = _DOWNLOAD_TOKEN_CACHE.get(cache_key)
+            if cached and now < cached[0]:
+                self._download_token = cached[1]
+                self._download_token_expires = cached[0]
+                return self._download_token
+
         result = _json_request(
             session["apiUrl"] + "/b2api/v2/b2_get_download_authorization",
             payload={
@@ -110,6 +146,11 @@ class B2Client:
         )
         self._download_token = result["authorizationToken"]
         self._download_token_expires = time.time() + 3500
+        with _CACHE_LOCK:
+            _DOWNLOAD_TOKEN_CACHE[cache_key] = (
+                self._download_token_expires,
+                self._download_token,
+            )
         return self._download_token
 
     def signed_url(self, file_name):
@@ -127,6 +168,11 @@ class B2Client:
         )
         try:
             return urllib.request.urlopen(request, timeout=60)
+        except urllib.error.HTTPError as exc:
+            raise B2HTTPError(
+                exc.code,
+                f"Could not download B2 file {file_name!r}: HTTP {exc.code}",
+            ) from exc
         except urllib.error.URLError as exc:
             raise B2Error(f"Could not download B2 file {file_name!r}: {exc}") from exc
 

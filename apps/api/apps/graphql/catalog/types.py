@@ -136,10 +136,59 @@ def _summary_for(book):
     return _fallback_summary(book)
 
 
+PRIVATE_METADATA_KEYS = {
+    "pdf_url",
+    "b2_pdf_file",
+    "b2_pdf_url",
+    "b2_pdf_size_bytes",
+    "b2_pdf_size_human",
+    "b2_cover_file",
+    "b2_cover_url",
+}
+
+
+def public_book_metadata(meta):
+    """Drop internal storage coordinates/URLs from public GraphQL metadata."""
+    return {
+        key: value
+        for key, value in (meta or {}).items()
+        if key not in PRIVATE_METADATA_KEYS and not str(key).startswith("b2_")
+    }
+
+
+class ReaderAccessType(graphene.ObjectType):
+    can_read = graphene.Boolean(required=True)
+    can_download = graphene.Boolean(required=True)
+    has_pdf = graphene.Boolean(required=True)
+    progress_page = graphene.Int()
+    progress_bps = graphene.Int()
+
+
 class BookType(DjangoObjectType):
     total_reviews = graphene.Int(required=True)
     average_rating = graphene.Float()
     rating_summary = graphene.Field(RatingSummaryType, required=True)
+    reader_access = graphene.Field(ReaderAccessType)
+
+    def resolve_reader_access(self, info):
+        from apps.library.services.access import reader_access_summary
+
+        cache = getattr(self, "_reader_access_cache", None)
+        if cache is None or self.pk not in cache:
+            user = getattr(info.context, "user", None)
+            cache = reader_access_summary(user, [self.pk])
+            self._reader_access_cache = cache
+        data = cache[self.pk]
+        return ReaderAccessType(
+            can_read=data["can_read"],
+            can_download=data["can_download"],
+            has_pdf=data["has_pdf"],
+            progress_page=data["progress_page"],
+            progress_bps=data["progress_bps"],
+        )
+
+    def resolve_meta_data(self, info):
+        return public_book_metadata(self.meta_data)
 
     def resolve_total_reviews(self, info):
         return _summary_for(self)["total_reviews"]

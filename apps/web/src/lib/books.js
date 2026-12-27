@@ -368,8 +368,16 @@ export function normalizeBook(apiBook) {
     authorBio: (authorWithBio && authorWithBio.about) || '',
     finishedDate: meta.finished_date || '',
     coverUrl: apiBook.coverUrl || '',
-    pdfUrl: meta.pdf_url || '',
-    pdfSize: meta.b2_pdf_size_human || '',
+    // Viewer-specific digital reading state from GraphQL `readerAccess`.
+    // PDFs are opened only through the protected reader — never via a public
+    // download URL stored in metadata.
+    readerAccess: {
+      canRead: Boolean(apiBook.readerAccess?.canRead),
+      canDownload: Boolean(apiBook.readerAccess?.canDownload),
+      hasPdf: Boolean(apiBook.readerAccess?.hasPdf),
+      progressPage: apiBook.readerAccess?.progressPage ?? null,
+      progressBps: apiBook.readerAccess?.progressBps ?? null,
+    },
   };
 }
 

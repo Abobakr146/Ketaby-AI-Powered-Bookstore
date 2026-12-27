@@ -6,6 +6,10 @@ from django.db.models import F
 from graphql import GraphQLError
 
 from apps.catalog.models import Book
+from apps.library.services.entitlements import (
+    books_with_reader_assets,
+    grant_for_order,
+)
 from apps.orders.models import Order, OrderItem
 from apps.reviews.enums import ReviewStatus
 from apps.reviews.models import Review, ReviewHelpfulVote
@@ -247,6 +251,22 @@ class CreateOrder(graphene.Mutation):
             entry = requested.setdefault(book.id, {"book": book, "qty": 0})
             entry["qty"] += quantity
 
+        # Reader-enabled books require an account so the purchase entitlement
+        # has an owner. Physical-only orders keep working for guests. Checked
+        # server-side because the checkout UI guard is only advisory.
+        context_user = getattr(info.context, "user", None)
+        signed_in_user = (
+            context_user
+            if context_user is not None
+            and getattr(context_user, "is_authenticated", False)
+            and getattr(context_user, "is_active", False)
+            else None
+        )
+        if signed_in_user is None and books_with_reader_assets(
+            {entry["book"].id for entry in requested.values()}
+        ):
+            raise GraphQLError("Sign in to purchase digital books.")
+
         # Friendly stock pre-check so the customer sees a useful message. The
         # authoritative reservation is the conditional decrement below (after the
         # order rows are written), so this only shapes the error text.
@@ -266,9 +286,8 @@ class CreateOrder(graphene.Mutation):
             else Decimal("0")
         )
         tax_total = (subtotal * TAX_RATE).quantize(Decimal("0.01"))
-        user = getattr(info.context, "user", None)
         order = Order.objects.create(
-            user=user if user and user.is_authenticated else None,
+            user=signed_in_user,
             email=email,
             first_name=first_name,
             last_name=last_name,
@@ -304,6 +323,9 @@ class CreateOrder(graphene.Mutation):
                     if book.stock > 0
                     else f"'{book.title}' is out of stock."
                 )
+        # Same transaction as the order + stock reservation: reader-enabled
+        # signed-in orders receive active purchase entitlements immediately.
+        grant_for_order(order)
         return CreateOrder(order=order)
 
 

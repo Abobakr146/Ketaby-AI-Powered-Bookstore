@@ -54,6 +54,22 @@ def transition_order(order, target_status, *, request=None, reason="", log=True)
 
         if target_status == Order.Status.CANCELLED:
             _restore_stock(locked, request=request)
+            from apps.library.services.entitlements import revoke_for_order
+
+            revoke_for_order(locked, reason=reason or f"Order #{locked.pk} cancelled")
+        elif (
+            current == Order.Status.PENDING
+            and target_status == Order.Status.PLACED
+        ):
+            from apps.library.services.entitlements import (
+                activate_pending_for_order,
+                grant_for_order,
+            )
+
+            activate_pending_for_order(locked)
+            # Also cover items that only gained a PDF asset after the order was
+            # created; already-linked items are skipped.
+            grant_for_order(locked)
 
         if log and request is not None:
             change_message = f"Changed status from {current} to {target_status}."

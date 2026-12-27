@@ -6,9 +6,10 @@ The bucket groups three files per book by a shared stem:
     <stem>_metadata.json
 
 B2 credentials come from B2_KEY_ID, B2_APPLICATION_KEY and B2_BUCKET_NAME in
-apps/api/.env. Because the bucket is private, the imported cover_url and
-meta_data["pdf_url"] point at Django proxy endpoints (/api/b2/<slug>/...),
-which resolve fresh signed B2 URLs / stream the PDF using the same credentials.
+apps/api/.env. Covers use a Django proxy URL (/api/b2/<slug>/cover/) that
+redirects to a short-lived signed B2 URL. PDFs are registered as immutable
+`DigitalAsset` rows (size + SHA-256 + private object key) and served only by
+the protected reader delivery endpoint — no public PDF download URL is stored.
 
 Usage:
     python manage.py import_books_from_backblaze [--dry-run]
@@ -25,6 +26,7 @@ from django.core.management.base import BaseCommand, CommandError
 from apps.catalog.backblaze import B2Client, B2Error
 from apps.catalog.importers import import_book_record
 from apps.catalog.models import Book
+from apps.catalog.services.assets import AssetRegistrationError, register_pdf_asset
 
 
 def _normalized_isbn(value):
@@ -84,7 +86,7 @@ class Command(BaseCommand):
             if title:
                 by_title[title].append(book)
 
-        matched = created = 0
+        matched = created = assets_created = 0
         for stem, files in sorted(pdf_entries.items()):
             metadata = {}
             if "json" in files:
@@ -96,31 +98,33 @@ class Command(BaseCommand):
             book = self._find_book(
                 files, metadata, stem, by_cover_basename, by_isbn, by_title
             )
+            was_created = False
             if book is None:
                 if dry_run:
                     self.stdout.write(f"  [dry-run] create {metadata.get('title') or stem}")
-                else:
-                    book = import_book_record(
-                        {
-                            "source_prefix": "backblaze",
-                            "source_id": stem,
-                            "title": metadata.get("title") or stem,
-                            "description": metadata.get("description") or "",
-                            "authors": metadata.get("authors") or [],
-                            "categories": list(metadata.get("topics") or [])
-                            + list(metadata.get("related_subjects") or []),
-                            "isbn": metadata.get("isbn_electronic") or "",
-                            "publisher_name": metadata.get("publisher") or "",
-                            "language_code": "en",
-                            "extra_meta": {
-                                "topics": metadata.get("topics") or [],
-                                "related_subjects": metadata.get("related_subjects") or [],
-                            },
-                        }
-                    )
-                    self.stdout.write(f"  created  {book.slug}  {book.title}")
+                    created += 1
+                    continue
+                book = import_book_record(
+                    {
+                        "source_prefix": "backblaze",
+                        "source_id": stem,
+                        "title": metadata.get("title") or stem,
+                        "description": metadata.get("description") or "",
+                        "authors": metadata.get("authors") or [],
+                        "categories": list(metadata.get("topics") or [])
+                        + list(metadata.get("related_subjects") or []),
+                        "isbn": metadata.get("isbn_electronic") or "",
+                        "publisher_name": metadata.get("publisher") or "",
+                        "language_code": "en",
+                        "extra_meta": {
+                            "topics": metadata.get("topics") or [],
+                            "related_subjects": metadata.get("related_subjects") or [],
+                        },
+                    }
+                )
+                self.stdout.write(f"  created  {book.slug}  {book.title}")
                 created += 1
-                continue
+                was_created = True
 
             if dry_run:
                 self.stdout.write(f"  [dry-run] update {book.slug}  {files['pdf']}")
@@ -129,12 +133,15 @@ class Command(BaseCommand):
 
             meta = dict(book.meta_data or {})
             meta["b2_pdf_file"] = files["pdf"]
-            meta["b2_pdf_url"] = client.raw_url(files["pdf"])
-            meta["pdf_url"] = f"/api/b2/{book.slug}/download/"
-            if metadata.get("pdf_size_bytes") is not None:
-                meta["b2_pdf_size_bytes"] = metadata["pdf_size_bytes"]
-            if metadata.get("pdf_size_human"):
-                meta["b2_pdf_size_human"] = metadata["pdf_size_human"]
+            # Legacy raw/signed URL shortcuts are intentionally not stored;
+            # DigitalAsset rows are the source of truth for PDF objects.
+            for stale in (
+                "b2_pdf_url",
+                "pdf_url",
+                "b2_pdf_size_bytes",
+                "b2_pdf_size_human",
+            ):
+                meta.pop(stale, None)
             cover = files.get("cover")
             if cover:
                 meta["b2_cover_file"] = cover
@@ -145,14 +152,27 @@ class Command(BaseCommand):
                 meta.pop("b2_cover_url", None)
             book.meta_data = meta
             book.save()
-            self.stdout.write(f"  updated  {book.slug}  {files['pdf']}")
-            matched += 1
+            try:
+                _asset, asset_created = register_pdf_asset(
+                    book, files["pdf"], client, metadata=metadata
+                )
+            except (B2Error, AssetRegistrationError) as exc:
+                raise CommandError(str(exc)) from exc
+            if asset_created:
+                assets_created += 1
+            self.stdout.write(
+                f"  updated  {book.slug}  {files['pdf']}"
+                + ("  (asset registered)" if asset_created else "")
+            )
+            if not was_created:
+                matched += 1
 
         verb = "Would sync" if dry_run else "Synced"
         self.stdout.write(
             self.style.SUCCESS(
                 f"{verb} {matched} matched + {created} new book(s) "
-                f"({len(pdf_entries)} PDF(s) from B2)."
+                f"({len(pdf_entries)} PDF(s) from B2, "
+                f"{assets_created} new asset(s) registered)."
             )
         )
 

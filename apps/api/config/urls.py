@@ -7,15 +7,22 @@ from apps.accounts.google import google_callback, google_login, google_status
 from apps.catalog import views as catalog_views
 from apps.core.views import csrf_cookie, health, newsletter_subscribe
 from apps.graphql.context import CustomGraphQLView
+from apps.library import views as library_views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/health/', health, name="health"),
     path('api/csrf/', csrf_cookie, name="csrf-cookie"),
     path('api/newsletter/', newsletter_subscribe, name="newsletter-subscribe"),
-    # Backblaze B2 book assets (cover redirect + PDF download)
+    # Backblaze B2 cover redirects (public covers only; PDFs are never served
+    # through this legacy route — use the protected reader delivery endpoint).
     path('api/b2/<slug:slug>/cover/', catalog_views.b2_cover, name="b2-cover"),
-    path('api/b2/<slug:slug>/download/', catalog_views.b2_pdf, name="b2-pdf"),
+    # Protected PDF reader delivery (session + short-lived reader ticket).
+    path(
+        'api/reader/assets/<uuid:asset_id>/content/',
+        library_views.reader_asset_content,
+        name="reader-asset-content",
+    ),
     path('api/auth/register/', account_views.register, name="auth-register"),
     path('api/auth/signin/', account_views.signin, name="auth-signin"),
     path('api/auth/signout/', account_views.signout, name="auth-signout"),

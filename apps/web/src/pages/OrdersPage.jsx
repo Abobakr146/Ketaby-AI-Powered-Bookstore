@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Package } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronUp, Package } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
 import { formatPrice, formatDateLong } from '../lib/books.js';
 import * as api from '../services/api.js';
@@ -30,7 +30,7 @@ function statusBadge(status) {
 }
 
 export default function OrdersPage() {
-  const { user, navigateTo } = useStore();
+  const { user, navigateTo, openReader } = useStore();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -179,8 +179,24 @@ export default function OrdersPage() {
                               {item.quantity} × {formatPrice(item.unitPrice)}
                             </div>
                           </div>
-                          <div className="text-[14px] font-semibold">
-                            {formatPrice(Number(item.unitPrice) * item.quantity)}
+                          <div className="flex shrink-0 items-center gap-3">
+                            {item.book?.readerAccess?.canRead && (
+                              <button
+                                type="button"
+                                onClick={() => openReader(item.book.id)}
+                                className="inline-flex items-center gap-1.5 rounded-[3px] bg-[#D8BD8A] px-3 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.05em] text-[#1E2922] hover:bg-[#C9AB74] transition-colors cursor-pointer"
+                              >
+                                <BookOpen className="h-3.5 w-3.5" />
+                                <span>
+                                  {item.book.readerAccess.progressPage
+                                    ? `Continue · p. ${item.book.readerAccess.progressPage}`
+                                    : 'Read'}
+                                </span>
+                              </button>
+                            )}
+                            <div className="text-[14px] font-semibold">
+                              {formatPrice(Number(item.unitPrice) * item.quantity)}
+                            </div>
                           </div>
                         </div>
                       ))}

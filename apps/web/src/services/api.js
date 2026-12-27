@@ -15,6 +15,12 @@
 const GRAPHQL_URL = import.meta.env.VITE_API_URL || '/graphql/';
 const API_ROOT = GRAPHQL_URL.replace(/\/graphql\/?$/, '/');
 
+// Absolute/relative URL for a REST endpoint under the API root. Used by the
+// reader's binary range loader (never for B2 directly).
+export function apiUrl(path) {
+  return `${API_ROOT}${String(path || '').replace(/^\/+/, '')}`;
+}
+
 let csrfToken = null;
 let csrfTokenPromise = null;
 
@@ -69,10 +75,15 @@ export async function graphql(query, variables = {}) {
     payload = null;
   }
   if (!response.ok || !payload || payload.errors) {
-    const message =
-      (payload && payload.errors && payload.errors[0] && payload.errors[0].message) ||
-      `API request failed (${response.status})`;
-    throw new Error(message);
+    const first = payload && payload.errors && payload.errors[0];
+    const message = (first && first.message) || `API request failed (${response.status})`;
+    const error = new Error(message);
+    // GraphQL extensions carry stable codes (UNAUTHENTICATED,
+    // READER_ACCESS_DENIED, READER_DISABLED, ...) used by the reader UI.
+    if (first && first.extensions && first.extensions.code) {
+      error.code = first.extensions.code;
+    }
+    throw error;
   }
   return payload.data;
 }
@@ -96,6 +107,7 @@ const BOOK_FIELDS = `
   averageRating totalReviews
   ratingSummary { average total distribution }
   coverUrl metaData
+  readerAccess { canRead canDownload hasPdf progressPage progressBps }
   author { id name about }
   publisher { id name }
   language { code name }
@@ -277,7 +289,13 @@ export async function cartMerge(items) {
 
 // --- Order history (signed-in customers; see apps/api/apps/graphql/orders.py)
 
-const ORDER_ITEM_FIELDS = `id quantity unitPrice book { id title slug coverUrl price }`;
+const ORDER_ITEM_FIELDS = `
+  id quantity unitPrice
+  book {
+    id title slug coverUrl price
+    readerAccess { canRead canDownload hasPdf progressPage progressBps }
+  }
+`;
 const ORDER_FIELDS = `
   id status totalPrice itemCount createdAt
   email firstName lastName street city state postalCode country phone
@@ -425,4 +443,108 @@ export async function fetchGoogleStatus() {
   if (!response.ok) return false;
   const payload = await response.json().catch(() => ({}));
   return Boolean(payload.configured);
+}
+
+// --- Protected PDF reader (see apps/api/apps/graphql/reader.py) -------------
+
+const READER_BOOKMARK_FIELDS = `id assetId page offsetRatio label createdAt`;
+
+const READER_SESSION_FIELDS = `
+  ticket expiresAt
+  book { id title slug }
+  asset { id format versionLabel sizeBytes mimeType }
+  permissions { canRead canDownload }
+  progress { assetId page offsetRatio progressBps lastReadAt }
+  bookmarks { ${READER_BOOKMARK_FIELDS} }
+`;
+
+export async function openReaderSession(bookId, assetId = null) {
+  const data = await graphql(
+    `mutation ($bookId: UUID!, $assetId: UUID) {
+       readerSession(bookId: $bookId, assetId: $assetId) { ${READER_SESSION_FIELDS} }
+     }`,
+    { bookId, assetId }
+  );
+  return data.readerSession;
+}
+
+export async function saveReadingProgress(assetId, locator, progressBps) {
+  const data = await graphql(
+    `mutation ($assetId: UUID!, $locator: ReaderLocatorInput!, $progressBps: Int!) {
+       readingProgressSet(assetId: $assetId, locator: $locator, progressBps: $progressBps) {
+         progress { assetId page offsetRatio progressBps lastReadAt }
+       }
+     }`,
+    {
+      assetId,
+      locator: { page: locator.page, offsetRatio: locator.offsetRatio ?? null },
+      progressBps,
+    }
+  );
+  return data.readingProgressSet.progress;
+}
+
+export async function createReaderBookmark(assetId, locator, label = '') {
+  const data = await graphql(
+    `mutation ($assetId: UUID!, $locator: ReaderLocatorInput!, $label: String) {
+       bookmarkCreate(assetId: $assetId, locator: $locator, label: $label) {
+         bookmark { ${READER_BOOKMARK_FIELDS} }
+       }
+     }`,
+    {
+      assetId,
+      locator: { page: locator.page, offsetRatio: locator.offsetRatio ?? null },
+      label,
+    }
+  );
+  return data.bookmarkCreate.bookmark;
+}
+
+export async function deleteReaderBookmark(id) {
+  const data = await graphql(
+    `mutation ($id: UUID!) { bookmarkDelete(id: $id) { ok } }`,
+    { id }
+  );
+  return data.bookmarkDelete.ok;
+}
+
+export async function fetchContinueReading(limit = 8) {
+  const data = await graphql(
+    `query ($limit: Int) {
+       continueReading(limit: $limit) {
+         assetId
+         book {
+           id title slug coverUrl
+           author { id name }
+         }
+         progress { page progressBps lastReadAt }
+       }
+     }`,
+    { limit }
+  );
+  return data.continueReading || [];
+}
+
+const LIBRARY_ENTRY_FIELDS = `
+  assetId
+  book { id title slug coverUrl author { id name } }
+  progress { page progressBps lastReadAt }
+`;
+
+// Every book the signed-in user currently owns and can open in the reader,
+// including ones they have not started yet.
+export async function fetchMyLibrary(limit = 120) {
+  const data = await graphql(
+    `query ($limit: Int) {
+       myLibrary(limit: $limit) { ${LIBRARY_ENTRY_FIELDS} }
+     }`,
+    { limit }
+  );
+  return data.myLibrary || [];
+}
+
+// Authenticated byte-range endpoint. The reader ticket travels in the
+// Authorization header, never in this URL.
+export function readerContentUrl(assetId) {
+  return apiUrl(`api/reader/assets/${assetId}/content/`);
 }

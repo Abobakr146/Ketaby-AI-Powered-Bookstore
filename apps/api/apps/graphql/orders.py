@@ -31,7 +31,15 @@ class OrderType(DjangoObjectType):
     items = graphene.List(OrderItemType)
 
     def resolve_items(self, info):
-        return self.items.select_related("book").all()
+        items = list(self.items.select_related("book").all())
+        books = [item.book for item in items if item.book is not None]
+        if books:
+            # Batch viewer access flags for all ordered books (avoids one
+            # access query per line when the storefront asks for readerAccess).
+            from .reader import attach_reader_access
+
+            attach_reader_access(books, getattr(info.context, "user", None))
+        return items
 
     def resolve_item_count(self, info):
         return self.items.count()

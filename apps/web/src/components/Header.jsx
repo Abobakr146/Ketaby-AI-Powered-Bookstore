@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, ShoppingBag, X } from 'lucide-react';
+import { Library, Menu, Package, ShoppingBag, UserRound, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
 import Logo from './Logo.jsx';
 
@@ -18,6 +18,13 @@ export default function Header() {
   const navLinkClass = (active) =>
     `transition-colors cursor-pointer ${
       active ? 'text-[#2F4A3C] font-semibold' : 'hover:text-[#2F4A3C]'
+    }`;
+
+  const iconNavClass = (active) =>
+    `hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-[3px] border transition-colors cursor-pointer ${
+      active
+        ? 'border-[#2F4A3C] bg-[#EDE5D6] text-[#2F4A3C]'
+        : 'border-transparent text-[#5A5347] hover:border-[#26231D]/15 hover:text-[#2F4A3C]'
     }`;
 
   return (
@@ -65,22 +72,38 @@ export default function Header() {
           </button>
         </nav>
 
-        <div className="flex items-center gap-5 sm:gap-7 text-[13px] font-medium text-[#5A5347]">
+        <div className="flex items-center gap-3 sm:gap-4 text-[13px] font-medium text-[#5A5347]">
           {isSignedIn ? (
             <>
               <button
                 type="button"
-                onClick={() => navigateTo('shelf')}
-                className={`hidden sm:inline-block ${navLinkClass(page === 'shelf')}`}
+                onClick={() => navigateTo('library')}
+                className={iconNavClass(page === 'library')}
+                aria-label="My library"
+                title="My library"
+                aria-current={page === 'library' ? 'page' : undefined}
               >
-                My shelf
+                <Library className="w-[18px] h-[18px] stroke-[1.75]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('shelf')}
+                className={iconNavClass(page === 'shelf')}
+                aria-label="My shelf and account"
+                title="My shelf & account"
+                aria-current={page === 'shelf' ? 'page' : undefined}
+              >
+                <UserRound className="w-[18px] h-[18px] stroke-[1.75]" />
               </button>
               <button
                 type="button"
                 onClick={() => navigateTo('orders')}
-                className={`hidden sm:inline-block ${navLinkClass(page === 'orders')}`}
+                className={iconNavClass(page === 'orders')}
+                aria-label="My orders"
+                title="My orders"
+                aria-current={page === 'orders' ? 'page' : undefined}
               >
-                My orders
+                <Package className="w-[18px] h-[18px] stroke-[1.75]" />
               </button>
             </>
           ) : (
@@ -124,13 +147,31 @@ export default function Header() {
             { label: 'Concierge', action: () => navigateTo('concierge') },
             { label: 'Bookshelves', action: () => scrollToHomeSection('shelves') },
             { label: 'The journal', action: () => scrollToHomeSection('journal') },
-            {
-              label: isSignedIn ? 'My shelf' : 'Sign in',
-              action: () => navigateTo(isSignedIn ? 'shelf' : 'signin'),
-            },
             ...(isSignedIn
-              ? [{ label: 'My orders', action: () => navigateTo('orders') }]
-              : []),
+              ? [
+                  {
+                    label: 'My library',
+                    icon: Library,
+                    action: () => navigateTo('library'),
+                  },
+                  {
+                    label: 'My shelf',
+                    icon: UserRound,
+                    action: () => navigateTo('shelf'),
+                  },
+                  {
+                    label: 'My orders',
+                    icon: Package,
+                    action: () => navigateTo('orders'),
+                  },
+                ]
+              : [
+                  {
+                    label: 'Sign in',
+                    icon: UserRound,
+                    action: () => navigateTo('signin'),
+                  },
+                ]),
           ].map((item) => (
             <button
               key={item.label}
@@ -139,9 +180,10 @@ export default function Header() {
                 closeMobile();
                 item.action();
               }}
-              className="text-left py-1 hover:text-[#2F4A3C]"
+              className="flex items-center gap-2.5 text-left py-1 hover:text-[#2F4A3C]"
             >
-              {item.label}
+              {item.icon && <item.icon className="w-4 h-4 text-[#2F4A3C]" />}
+              <span>{item.label}</span>
             </button>
           ))}
         </div>

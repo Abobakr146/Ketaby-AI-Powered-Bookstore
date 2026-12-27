@@ -132,13 +132,46 @@ python manage.py import_books_from_backblaze [--dry-run]
 ```
 
 It matches each PDF to its catalog book (by the `source_cover_url` basename,
-ISBN, then title) and sets `cover_url` to `/api/b2/<slug>/cover/` plus
-`meta_data["pdf_url"] = "/api/b2/<slug>/download/"`, with the B2 file names
-and sizes in `meta_data`. Because the bucket is private, Django resolves
-those stable URLs on each request — covers redirect to a short-lived signed
-B2 URL, PDFs are streamed as `application/pdf` attachments. The credentials
-never reach the browser. Book pages show a "Download PDF" link when a PDF is
-available.
+ISBN, then title), sets `cover_url` to `/api/b2/<slug>/cover/`, and registers
+each file as an immutable `DigitalAsset` (private B2 key, size, SHA-256)
+rather than exposing a download URL. Covers redirect to a short-lived signed
+B2 URL; PDFs are served only through the protected reader below. Credentials
+never reach the browser.
+
+### In-browser PDF reader
+
+Signed-in customers with a placed/fulfilled order for a book that has a PDF
+asset can read it at `/read/<bookUuid>` in a full-screen PDF.js reader with
+continuous scrolling, text selection, page/zoom/fit controls, keyboard
+shortcuts, outline, bookmarks, full-text page search, and resume progress.
+
+```bash
+cd apps/api
+python manage.py migrate
+python manage.py backfill_pdf_reader [--dry-run] [--skip-assets]
+# or re-run the importer; both register missing DigitalAsset rows idempotently
+```
+
+- **Access:** entitlements are granted from signed-in orders, activated on
+  `placed`/`fulfilled`, and revoked when an order is cancelled or a superuser
+  revokes access in Django admin. Checkout for books with a PDF requires
+  sign-in; physical-only orders can still be placed as a guest.
+- **Protected delivery:** `readerSession` issues a short-lived signed ticket;
+  `GET /api/reader/assets/<assetId>/content/` checks the session + ticket +
+  live entitlement on every request and streams byte ranges from B2. The old
+  anonymous `/api/b2/<slug>/download/` route and public download link are
+  removed. `PDF_READER_ENABLED=0` (env) disables the reader endpoints and UI
+  without restoring anonymous PDF access.
+- **Library:** signed-in header icons open **My library** (every owned book,
+  filterable by reading state and searchable, with read/continue actions),
+  **My shelf & account**, and **My orders**. The shelf also shows a compact
+  "Continue reading" strip.
+- **GraphQL:** `readerSession`, `readingProgressSet`, `bookmarkCreate`,
+  `bookmarkDelete`, `myBookmarks`, `continueReading`, `myLibrary`;
+  `Book.readerAccess` exposes viewer-specific read state to the storefront.
+- **Frontend:** PDF.js assets (worker, CMaps, standard fonts, WASM/ICC) are
+  bundled locally under `apps/web/public/pdfjs/`; run `npm --prefix apps/web
+  test`. Production static hosting must rewrite `/read/*` to `index.html`.
 
 ### Frontend (apps/web)
 

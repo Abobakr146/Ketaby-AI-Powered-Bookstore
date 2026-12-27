@@ -23,6 +23,15 @@ REVIEW_MODERATION_ENABLED = os.environ.get(
     "REVIEW_MODERATION_ENABLED", "1"
 ).strip().lower() not in ("0", "false", "no", "off")
 
+# Protected in-browser PDF reader. Set PDF_READER_ENABLED=0 to hide/disable the
+# reader without reopening any anonymous PDF delivery route.
+PDF_READER_ENABLED = os.environ.get(
+    "PDF_READER_ENABLED", "1"
+).strip().lower() not in ("0", "false", "no", "off")
+PDF_READER_TICKET_TTL_SECONDS = int(
+    os.environ.get("PDF_READER_TICKET_TTL_SECONDS", str(15 * 60))
+)
+
 DEBUG = False
 
 ALLOWED_HOSTS = []
@@ -40,6 +49,8 @@ INSTALLED_APPS = [
     'apps.reviews',
     'apps.cart',
     'apps.orders',
+    'apps.library',
+    'apps.reading',
     'apps.billing',
     "graphene_django",
     "corsheaders",

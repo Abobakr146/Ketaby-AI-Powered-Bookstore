@@ -49,11 +49,23 @@ def resolve_books(info, offset, limit, search=None, category_slug=None, language
         min_rating=min_rating,
     )
     qs = apply_books_sort(qs, sort=sort)
-    return qs[offset:offset + limit]
+    books = list(qs[offset:offset + limit])
+    _attach_reader_access(info, books)
+    return books
 
 
 def resolve_book(info, id):
-    return _published_books().filter(id=id).first()
+    book = _published_books().filter(id=id).first()
+    if book is not None:
+        _attach_reader_access(info, [book])
+    return book
+
+
+def _attach_reader_access(info, books):
+    from apps.graphql.reader import attach_reader_access
+
+    attach_reader_access(books, getattr(info.context, "user", None))
+    return books
 
 
 def resolve_categories(info):
