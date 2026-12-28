@@ -23,6 +23,15 @@ REVIEW_MODERATION_ENABLED = os.environ.get(
     "REVIEW_MODERATION_ENABLED", "1"
 ).strip().lower() not in ("0", "false", "no", "off")
 
+# Reader recommendations (recommendation-system branch) and AI-written
+# personalized book previews (personalized-preview branch).
+RECOMMENDATIONS_ENABLED = os.environ.get(
+    "RECOMMENDATIONS_ENABLED", "1"
+).strip().lower() not in ("0", "false", "no", "off")
+PERSONALIZED_PREVIEW_ENABLED = os.environ.get(
+    "PERSONALIZED_PREVIEW_ENABLED", "1"
+).strip().lower() not in ("0", "false", "no", "off")
+
 # Protected in-browser PDF reader. Set PDF_READER_ENABLED=0 to hide/disable the
 # reader without reopening any anonymous PDF delivery route.
 PDF_READER_ENABLED = os.environ.get(
@@ -46,6 +55,7 @@ INSTALLED_APPS = [
     'apps.core',
     'apps.accounts',
     'apps.catalog',
+    'apps.recommendations',
     'apps.reviews',
     'apps.cart',
     'apps.orders',

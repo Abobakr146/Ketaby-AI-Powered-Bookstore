@@ -16,6 +16,53 @@ function friendlyError(error) {
   return error?.message || 'Something went wrong. Please try again.';
 }
 
+function pickPreference(preferences, keys) {
+  for (const key of keys) {
+    if (preferences[key] !== undefined && preferences[key] !== null && preferences[key] !== '') {
+      return preferences[key];
+    }
+  }
+  return '';
+}
+
+function preferenceListText(value, separator) {
+  if (Array.isArray(value)) return value.join(separator);
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed.join(separator);
+    } catch {
+      // Plain form text is stored as-is.
+    }
+    return value;
+  }
+  return '';
+}
+
+function parsePreferenceList(text, { perLine = false } = {}) {
+  const parts = String(text || '').split(perLine ? /\r?\n/ : /[\n,]/);
+  const seen = new Set();
+  const values = [];
+  for (const part of parts) {
+    const value = part.trim();
+    const key = value.toLowerCase();
+    if (value && !seen.has(key)) {
+      seen.add(key);
+      values.push(value);
+    }
+  }
+  return values;
+}
+
+const TOPIC_PREFERENCE_KEYS = [
+  'preferredTopics',
+  'preferred_topics',
+  'favoriteTopics',
+  'favorite_topics',
+];
+const AUTHOR_PREFERENCE_KEYS = ['favoriteAuthors', 'favorite_authors'];
+const GOAL_PREFERENCE_KEYS = ['goals', 'readingGoals', 'reading_goals'];
+
 export default function ShelfPage() {
   const {
     booksById,
@@ -48,6 +95,15 @@ export default function ShelfPage() {
     format: preferences.format || 'Paperback',
     pace: preferences.pace || 'Unhurried',
     goalTarget: String(goalTarget),
+    preferredTopics: preferenceListText(
+      pickPreference(preferences, TOPIC_PREFERENCE_KEYS),
+      ', '
+    ),
+    favoriteAuthors: preferenceListText(
+      pickPreference(preferences, AUTHOR_PREFERENCE_KEYS),
+      ', '
+    ),
+    goals: preferenceListText(pickPreference(preferences, GOAL_PREFERENCE_KEYS), '\n'),
   });
   const [profileForm, setProfileForm] = useState({
     firstName: user?.firstName || '',
@@ -125,6 +181,9 @@ export default function ShelfPage() {
         format: prefForm.format,
         pace: prefForm.pace,
         goalTarget: Math.max(1, Number(prefForm.goalTarget) || 20),
+        preferredTopics: parsePreferenceList(prefForm.preferredTopics),
+        favoriteAuthors: parsePreferenceList(prefForm.favoriteAuthors),
+        goals: parsePreferenceList(prefForm.goals, { perLine: true }),
       });
       await refreshUser();
       showToast('Preferences saved');
@@ -331,6 +390,45 @@ export default function ShelfPage() {
               <input type="number" min="1" value={prefForm.goalTarget} onChange={(e) => setPrefForm({ ...prefForm, goalTarget: e.target.value })} className={INPUT_CLASS} />
             </div>
           </div>
+          <div className="pt-2 border-t border-[#DBD1BF] space-y-5">
+            <div>
+              <div className="eyebrow text-[10px] text-[#2F4A3C] mb-1">Personalize your recommendations</div>
+              <p className="text-[12.5px] text-[#8A8072]">
+                These details power your “Recommended for you” shelf and your personal book previews.
+              </p>
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Favorite subjects &amp; topics</label>
+              <input
+                value={prefForm.preferredTopics}
+                onChange={(e) => setPrefForm({ ...prefForm, preferredTopics: e.target.value })}
+                placeholder="e.g. Artificial intelligence, Additive manufacturing, Thermal issues"
+                className={INPUT_CLASS}
+              />
+              <p className="text-[12px] text-[#8A8072] mt-1.5">Separate topics with commas.</p>
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Favorite authors</label>
+              <input
+                value={prefForm.favoriteAuthors}
+                onChange={(e) => setPrefForm({ ...prefForm, favoriteAuthors: e.target.value })}
+                placeholder="e.g. Daniel Holder, Jannik Lind"
+                className={INPUT_CLASS}
+              />
+              <p className="text-[12px] text-[#8A8072] mt-1.5">Separate authors with commas.</p>
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Reading goals</label>
+              <textarea
+                rows={3}
+                value={prefForm.goals}
+                onChange={(e) => setPrefForm({ ...prefForm, goals: e.target.value })}
+                placeholder={'One goal per line — e.g. Apply additive manufacturing to product design\nUnderstand AI in production planning'}
+                className={`${INPUT_CLASS} resize-y`}
+              />
+              <p className="text-[12px] text-[#8A8072] mt-1.5">One goal per line.</p>
+            </div>
+          </div>
           {formError && <p className="text-[13px] text-[#9B3B30]">{formError}</p>}
           <button type="submit" disabled={saving} className={primaryButton}>
             {saving ? 'Saving…' : 'Save preferences'}
@@ -386,6 +484,24 @@ export default function ShelfPage() {
                   <div className="flex justify-between"><span className="text-[#8A8072]">Language</span><span className="font-medium">{preferences.language || 'Not set'}</span></div>
                   <div className="flex justify-between"><span className="text-[#8A8072]">Format</span><span className="font-medium">{preferences.format || 'Not set'}</span></div>
                   <div className="flex justify-between"><span className="text-[#8A8072]">Pace</span><span className="font-medium">{preferences.pace || 'Not set'}</span></div>
+                  {preferenceListText(pickPreference(preferences, TOPIC_PREFERENCE_KEYS), ', ') && (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-[#8A8072] shrink-0">Topics</span>
+                      <span className="font-medium text-right">{preferenceListText(pickPreference(preferences, TOPIC_PREFERENCE_KEYS), ', ')}</span>
+                    </div>
+                  )}
+                  {preferenceListText(pickPreference(preferences, AUTHOR_PREFERENCE_KEYS), ', ') && (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-[#8A8072] shrink-0">Authors</span>
+                      <span className="font-medium text-right">{preferenceListText(pickPreference(preferences, AUTHOR_PREFERENCE_KEYS), ', ')}</span>
+                    </div>
+                  )}
+                  {preferenceListText(pickPreference(preferences, GOAL_PREFERENCE_KEYS), '; ') && (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-[#8A8072] shrink-0">Goals</span>
+                      <span className="font-medium text-right">{preferenceListText(pickPreference(preferences, GOAL_PREFERENCE_KEYS), '; ')}</span>
+                    </div>
+                  )}
                 </div>
               </div>
               <button type="button" onClick={() => setShelfTab('Reading preferences')} className="inline-flex items-center gap-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#2F4A3C] underline decoration-[#2F4A3C]/30 underline-offset-[5px] hover:decoration-[#2F4A3C] cursor-pointer">

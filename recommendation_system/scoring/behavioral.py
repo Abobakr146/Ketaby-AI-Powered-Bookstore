@@ -97,12 +97,12 @@ from typing import Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict
 
-from config.recommendation_config import RecommendationConfig
+from ..config.recommendation_config import RecommendationConfig
 from ai_features.schemas.book import Book
 from ai_features.schemas.enums import InteractionType
 from ai_features.schemas.interaction import Interaction
-from scoring.similarity_methods.book_similarity import book_similarity, get_book_similarity_components
-from scoring.similarity_methods.book_similarity import _UNSET  # new
+from .similarity_methods.book_similarity import book_similarity, get_book_similarity_components
+from .similarity_methods.book_similarity import _UNSET  # new
 
 # Interaction types that contribute a flat, configured weight
 # (everything except RATING, which is looked up by star value, and

@@ -24,8 +24,8 @@
 
 from typing import List, Tuple
 
-from config.recommendation_config import RecommendationConfig
-from ranking.mmr import apply_mmr
+from ..config.recommendation_config import RecommendationConfig
+from .mmr import apply_mmr
 from ai_features.schemas.book import Book
 from ai_features.schemas.recommendation import RankedBook
 

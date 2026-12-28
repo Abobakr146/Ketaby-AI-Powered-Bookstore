@@ -25,7 +25,7 @@ from pydantic import ValidationError
 
 from ai_features.cache.redis_cache import RedisCache
 from ai_features.schemas.recommendation import RecommendationResult
-from config.recommendation_config import RecommendationConfig
+from .config.recommendation_config import RecommendationConfig
 
 logger = logging.getLogger(__name__)
 

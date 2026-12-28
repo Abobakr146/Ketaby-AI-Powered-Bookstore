@@ -7,9 +7,10 @@ from apps.graphql.mutations import CatalogMutations
 from apps.graphql.orders import OrderQueries
 from apps.graphql.reader import ReaderMutations, ReaderQueries
 from apps.graphql.reading import ReadingMutations, ReadingQueries
+from apps.graphql.recommendations import RecommendationQueries
 
 
-class Query(CatalogQueries, ContentQueries, ReadingQueries, ReaderQueries, CartQueries, OrderQueries, graphene.ObjectType):
+class Query(CatalogQueries, ContentQueries, ReadingQueries, ReaderQueries, CartQueries, OrderQueries, RecommendationQueries, graphene.ObjectType):
     pass
 
 

@@ -1,8 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Check } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
 import { SHELVES } from '../data/content.js';
 import { featuredBooksFor, heroBooksFor, shelfCounts } from '../lib/books.js';
+import {
+  normalizeRecommendationItem,
+  recommendationSubline,
+} from '../lib/recommendations.js';
 import BookCard from '../components/BookCard.jsx';
 import BookCover from '../components/BookCover.jsx';
 import ConciergeChat from '../components/ConciergeChat.jsx';
@@ -17,11 +21,45 @@ export default function HomePage() {
     setJournalOpen,
     setDiscoverShelfId,
     journal,
+    user,
+    sessionChecked,
   } = useStore();
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
   const [newsletterError, setNewsletterError] = useState('');
   const [subscribing, setSubscribing] = useState(false);
+  const [recommendations, setRecommendations] = useState([]);
+  const [recommendationsLoading, setRecommendationsLoading] = useState(false);
+
+  useEffect(() => {
+    if (!sessionChecked || !user) {
+      setRecommendations([]);
+      setRecommendationsLoading(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setRecommendationsLoading(true);
+    api
+      .fetchRecommendations(4)
+      .then((data) => {
+        if (cancelled) return;
+        const items = (data?.items || [])
+          .map(normalizeRecommendationItem)
+          .filter(Boolean);
+        setRecommendations(items);
+      })
+      .catch(() => {
+        // The section is progressive: hide it if recommendations are
+        // unavailable instead of breaking the home page.
+        if (!cancelled) setRecommendations([]);
+      })
+      .finally(() => {
+        if (!cancelled) setRecommendationsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionChecked, user?.id]);
 
   const submitNewsletter = async (e) => {
     e.preventDefault();
@@ -198,6 +236,50 @@ export default function HomePage() {
           </div>
         )}
       </section>
+
+      {user && (recommendationsLoading || recommendations.length > 0) && (
+        <section
+          id="for-you"
+          className="max-w-[1220px] mx-auto px-5 sm:px-8 pb-16 md:pb-24"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+            <div>
+              <div className="eyebrow text-[#2F4A3C] mb-3">Picked for your shelf</div>
+              <h2 className="font-serif text-[34px] sm:text-[42px] font-semibold tracking-[-0.02em] leading-[1.1]">
+                Recommended for you
+              </h2>
+              <p className="reading-text text-[17px] text-[#5A5347] mt-2">
+                Based on your reading preferences, shelf, ratings and orders.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigateTo('shelf')}
+              className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold uppercase tracking-[0.08em] text-[#2F4A3C] underline decoration-[#2F4A3C]/30 underline-offset-[6px] hover:decoration-[#2F4A3C] cursor-pointer"
+            >
+              <span>Tune your preferences</span>
+              <ArrowUpRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          {recommendationsLoading && recommendations.length === 0 ? (
+            <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-8 reading-text text-[16px] text-[#5A5347]">
+              Curating your next reads…
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-7">
+              {recommendations.map((item) => (
+                <BookCard
+                  key={item.book.id}
+                  book={item.book}
+                  showRating
+                  subline={recommendationSubline(item)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <section id="concierge" className="max-w-[1220px] mx-auto px-5 sm:px-8 pb-16 md:pb-24">
         <div className="bg-[#1E2922] rounded-[6px] p-7 sm:p-11 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">

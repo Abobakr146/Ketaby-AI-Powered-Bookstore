@@ -32,18 +32,18 @@
 # import random
 # from typing import Dict, List, Optional
 
-# from config.recommendation_config import RecommendationConfig
-# from eligibility import filter_eligible_books
-# from ranking.fallback import generate_ranked_recommendations
-# from ranking.ranking import rank_and_limit
+# from .config.recommendation_config import RecommendationConfig
+# from .eligibility import filter_eligible_books
+# from .ranking.fallback import generate_ranked_recommendations
+# from .ranking.ranking import rank_and_limit
 # from ai_features.schemas.book import Book
 # from ai_features.schemas.interaction import Interaction
 # from ai_features.schemas.recommendation import RecommendationItem, RecommendationResult
 # from ai_features.schemas.user import User
 # from ai_features.schemas.user_book_state import UserBookState
-# from scoring.final_score import calculate_score_breakdown
-# from scoring.user_state import determine_user_state
-# from recommendation_system.why_recommended.reasons import get_recommendation_reasons
+# from .scoring.final_score import calculate_score_breakdown
+# from .scoring.user_state import determine_user_state
+# from .why_recommended.reasons import get_recommendation_reasons
 
 
 # def generate_recommendations(
@@ -166,20 +166,20 @@
 import random
 from typing import Dict, List, Optional
 
-from config.recommendation_config import RecommendationConfig
-from eligibility import filter_eligible_books
-from ranking.fallback import generate_ranked_recommendations
-from ranking.ranking import rank_and_limit
-from recommendation_system.retrieval.candidate_pool import build_candidate_signals
-from recommendation_system.retrieval.retriever import CandidateRetriever
+from .config.recommendation_config import RecommendationConfig
+from .eligibility import filter_eligible_books
+from .ranking.fallback import generate_ranked_recommendations
+from .ranking.ranking import rank_and_limit
+from .retrieval.candidate_pool import build_candidate_signals
+from .retrieval.retriever import CandidateRetriever
 from ai_features.schemas.book import Book
 from ai_features.schemas.interaction import Interaction
 from ai_features.schemas.recommendation import RecommendationItem, RecommendationResult
 from ai_features.schemas.user import User
 from ai_features.schemas.user_book_state import UserBookState
-from scoring.final_score import calculate_score_breakdown
-from scoring.user_state import determine_user_state
-from recommendation_system.why_recommended.reasons import get_recommendation_reasons
+from .scoring.final_score import calculate_score_breakdown
+from .scoring.user_state import determine_user_state
+from .why_recommended.reasons import get_recommendation_reasons
 
 
 def generate_recommendations(

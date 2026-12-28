@@ -137,6 +137,58 @@ export async function fetchBook(id) {
   return data.book;
 }
 
+// --- Recommendations & personalized previews (recommendation-system and
+// personalized-preview AI features bridged in apps/api/apps/recommendations).
+
+const RECOMMENDATION_REASON_FIELDS = `
+  reasonType contribution
+  matchedTopics matchedRelatedSubjects matchedAuthors matchedGoals
+  relatedBookTitle relatedInteractionTypes ratingScore
+`;
+
+export async function fetchRecommendations(limit = 6) {
+  const data = await graphql(
+    `query ($limit: Int) {
+       recommendations(limit: $limit) {
+         userState algorithmVersion
+         items {
+           rank score source
+           book { ${BOOK_FIELDS} }
+           reasons { ${RECOMMENDATION_REASON_FIELDS} }
+         }
+       }
+     }`,
+    { limit }
+  );
+  return data.recommendations;
+}
+
+export async function fetchWhyRecommended(bookId) {
+  const data = await graphql(
+    `query ($bookId: UUID!) {
+       whyRecommended(bookId: $bookId) {
+         source explanation
+         reasons { ${RECOMMENDATION_REASON_FIELDS} }
+       }
+     }`,
+    { bookId }
+  );
+  return data.whyRecommended;
+}
+
+export async function fetchPersonalizedPreview(bookId, language = null) {
+  const data = await graphql(
+    `query ($bookId: UUID!, $language: String) {
+       personalizedPreview(bookId: $bookId, language: $language) {
+         preview language
+         book { id title }
+       }
+     }`,
+    { bookId, language }
+  );
+  return data.personalizedPreview;
+}
+
 export async function fetchReviews(bookId, options = {}) {
   const { rating = null, sort = 'newest', limit = 100, offset = 0 } = options;
   const data = await graphql(

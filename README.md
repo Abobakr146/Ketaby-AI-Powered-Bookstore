@@ -217,15 +217,84 @@ Or from the repo root: `npm run dev:web` / `npm run build:web` / `npm run dev:ap
   demo branches). The pgvector semantic-search service in
   `services/semantic-search/` is the planned upgrade and is not yet wired
   into the API.
+- **Recommendations:** signed-in readers get a **Recommended for you** shelf on
+  the home page and a "Why it's recommended" explanation on book pages from
+  the recommendation engine (`recommendation_system/`, imported from
+  `recommendation-system`). The Django bridge uses the local catalog and reader
+  history (preferences, shelf, ratings/reviews, orders, cart, reading progress),
+  so no external analytics database is required.
+- **Personalized previews:** book pages can show an AI-written paragraph tying a
+  title to the reader's interests/history (`ai_features/personalized_preview/`,
+  imported from `personalized-preview`). It needs an OpenAI-compatible LLM
+  (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`); without one the preview is
+  hidden and the deterministic "why recommended" reasons still work.
 
 Shelf data is real: reading-list status/rating/finished-date per book
 (`UserBook`), stats and reading DNA derived from it, latest note = the
-reader's newest review, preferences/profile stored on the user.
+reader's newest review, preferences/profile stored on the user (including the
+favorite subjects, favorite authors, and reading goals used for
+recommendations/previews).
 The journal section/modal reads `JournalArticle` rows (seeded Issue 01;
 bundled text only as an offline fallback).
 Still not wired: password reset (no mail credentials — the UI says so),
 server-side cart sync (the bag is a persisted guest cart; checkout posts a
 real order), and the pgvector semantic-search concierge upgrade.
+
+## Recommendations & personalized previews
+
+The integration wraps the two remote AI feature branches behind a Django
+service layer:
+
+- `apps/api/apps/recommendations/data.py` maps the Django catalog and the
+  reader's `UserBook` shelf, reviews/ratings, orders/entitlements, server cart,
+  and `ReadingProgress` rows to the shared `ai_features.schemas` contracts.
+- `apps/api/apps/recommendations/service.py` runs
+  `RecommendationService`/`generate_recommendations` with Django cache as the
+  cache backend, and builds "Why Recommended" explanations from the structured
+  reasons (LLM when configured, deterministic fallback otherwise).
+- `apps/api/apps/recommendations/preview.py` builds the reader context and
+  delegates to `ai_features.personalized_preview.PersonalizedPreviewService`.
+- `apps/api/apps/graphql/recommendations.py` exposes:
+
+```graphql
+query {
+  recommendations(limit: 6) {
+    userState
+    algorithmVersion
+    items {
+      rank source score
+      book { id title }
+      reasons { reasonType matchedTopics matchedAuthors relatedBookTitle }
+    }
+  }
+  whyRecommended(bookId: "...") { source explanation reasons { reasonType } }
+  personalizedPreview(bookId: "...", language: "English") { preview language }
+}
+```
+
+All three queries require a signed-in session. `recommendations` returns
+`RECOMMENDATIONS_UNAVAILABLE` if the engine is disabled
+(`RECOMMENDATIONS_ENABLED=0`). `personalizedPreview` returns
+`PERSONALIZED_PREVIEW_UNAVAILABLE` when `PERSONALIZED_PREVIEW_ENABLED=0` or the
+LLM/dependencies are not configured. `whyRecommended` always works: it uses the
+LLM when configured and otherwise renders the structured reasons
+deterministically.
+
+Readers tune results in **My shelf → Reading preferences** with favorite
+subjects/topics, favorite authors, and reading goals; these are stored in
+`User.preferences` alongside language/format/pace/goal. Recommendations are
+cached in Django's configured cache with a data fingerprint, so shelf, rating,
+order, cart, and preference changes lazily refresh the list.
+
+Configure the LLM only if you want AI-written previews/explanations:
+
+```bash
+pip install -r requirements.txt
+# apps/api/.env or repo .env:
+# LLM_BASE_URL=https://api.openai.com/v1
+# LLM_API_KEY=...
+# LLM_MODEL=...
+```
 
 ## Google sign-in
 
@@ -305,6 +374,7 @@ backend mocked; the pure rule/decision helpers are tested directly.
   (payload includes parsed `preferences`)
 - `GET /api/auth/google/status/` · `/login/` · `/callback/` — Google OAuth 2.0
 - `POST /graphql/` — queries: `books`, `book`, `categories`, `authors`,
+  `recommendations`, `whyRecommended`, `personalizedPreview`,
   `bookReviews`, `journalArticles`, `myReadingList`, `myReviews`;
   mutations: `createReview`, `createOrder` (incl. server-side `FOLIO10`
   promo), `setReadingStatus`, `removeReadingStatus`,

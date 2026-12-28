@@ -10,6 +10,7 @@ import {
   FREE_DELIVERY_THRESHOLD,
 } from '../lib/books.js';
 import * as api from '../services/api.js';
+import { describeRecommendationReason } from '../lib/recommendations.js';
 import BookCard from '../components/BookCard.jsx';
 import BookCover from '../components/BookCover.jsx';
 import QuantitySelector from '../components/QuantitySelector.jsx';
@@ -47,6 +48,9 @@ export default function BookPage() {
   const [reviewError, setReviewError] = useState('');
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const [personalPreview, setPersonalPreview] = useState('');
+  const [whyRecommended, setWhyRecommended] = useState(null);
+  const [forYouLoading, setForYouLoading] = useState(false);
 
   // Reset per-book UI state when navigating to another title.
   useEffect(() => {
@@ -57,7 +61,47 @@ export default function BookPage() {
     setDescriptionExpanded(false);
     setRatingFilter(null);
     setReviewSort('newest');
+    setPersonalPreview('');
+    setWhyRecommended(null);
+    setForYouLoading(false);
   }, [activeBookId]);
+
+  // Personalized preview + "why recommended" for signed-in readers. Both
+  // are progressive: the page renders normally if the AI backends are off.
+  useEffect(() => {
+    if (!user || !activeBookId || !isUuid(activeBookId)) {
+      setPersonalPreview('');
+      setWhyRecommended(null);
+      setForYouLoading(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setPersonalPreview('');
+    setWhyRecommended(null);
+    setForYouLoading(true);
+    Promise.allSettled([
+      api.fetchPersonalizedPreview(activeBookId),
+      api.fetchWhyRecommended(activeBookId),
+    ])
+      .then(([previewResult, whyResult]) => {
+        if (cancelled) return;
+        if (previewResult.status === 'fulfilled') {
+          setPersonalPreview(previewResult.value?.preview || '');
+        }
+        if (
+          whyResult.status === 'fulfilled' &&
+          whyResult.value?.explanation
+        ) {
+          setWhyRecommended(whyResult.value);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setForYouLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeBookId, user?.id]);
 
   const loadReviews = async (bookId, options = {}) => {
     const { rating = ratingFilter, sort = reviewSort } = options;
@@ -329,6 +373,47 @@ export default function BookPage() {
               </div>
             </div>
           </div>
+
+          {user && (forYouLoading || personalPreview || whyRecommended?.explanation) && (
+            <div className="bg-[#EDE5D6] border border-[#DBD1BF] rounded-[5px] p-5 space-y-3 max-w-[560px]">
+              <div className="eyebrow text-[10px] text-[#2F4A3C]">A preview for you</div>
+              {personalPreview ? (
+                <p className="reading-text text-[16px] leading-[1.7] text-[#3D372E]">
+                  {personalPreview}
+                </p>
+              ) : forYouLoading ? (
+                <p className="reading-text text-[15px] text-[#8A8072]">
+                  Writing your personal preview…
+                </p>
+              ) : null}
+              {whyRecommended?.explanation && (
+                <div className="pt-3 border-t border-[#DBD1BF] space-y-2">
+                  <div className="eyebrow text-[10px] text-[#2F4A3C]">
+                    Why it&apos;s recommended
+                  </div>
+                  <p className="reading-text text-[15px] leading-[1.65] text-[#3D372E]">
+                    {whyRecommended.explanation}
+                  </p>
+                  {(whyRecommended.reasons || []).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {whyRecommended.reasons.slice(0, 3).map((reason, index) => {
+                        const label = describeRecommendationReason(reason);
+                        if (!label) return null;
+                        return (
+                          <span
+                            key={`${reason.reasonType}-${index}`}
+                            className="px-2.5 py-1 rounded-[3px] bg-[#FCFAF5] border border-[#DBD1BF] text-[11px] font-medium text-[#5A5347]"
+                          >
+                            {label}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="font-serif text-[32px] font-semibold">{formatPrice(book.price)}</div>
 

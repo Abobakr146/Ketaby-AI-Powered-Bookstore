@@ -14,9 +14,9 @@
 # from ai_features.schemas.user import User
 # from ai_features.schemas.user_book_state import UserBookState
 
-# from config.recommendation_config import RecommendationConfig
-# from recommendation_cache import RecommendationCacheService
-# from recommendation_engine import generate_recommendations
+# from .config.recommendation_config import RecommendationConfig
+# from .recommendation_cache import RecommendationCacheService
+# from .recommendation_engine import generate_recommendations
 
 
 # class RecommendationService:
@@ -105,9 +105,9 @@ from ai_features.schemas.recommendation import RecommendationResult
 from ai_features.schemas.user import User
 from ai_features.schemas.user_book_state import UserBookState
 
-from config.recommendation_config import RecommendationConfig
-from recommendation_cache import RecommendationCacheService
-from recommendation_engine import generate_recommendations
+from .config.recommendation_config import RecommendationConfig
+from .recommendation_cache import RecommendationCacheService
+from .recommendation_engine import generate_recommendations
 
 
 class RecommendationService:

@@ -6,11 +6,11 @@
 
 # from typing import Dict
 
-# from config.recommendation_config import RecommendationConfig
+# from ...config.recommendation_config import RecommendationConfig
 # from ai_features.schemas.book import Book
-# from scoring.normalization import redistribute_weights
-# from scoring.similarity_methods.metadata_similarity import metadata_similarity
-# from scoring.similarity_methods.semantic_similarity import semantic_similarity
+# from ..normalization import redistribute_weights
+# from .metadata_similarity import metadata_similarity
+# from .semantic_similarity import semantic_similarity
 
 
 # def book_similarity(book_a: Book, book_b: Book, config: RecommendationConfig) -> float:
@@ -32,11 +32,11 @@
 
 from typing import Dict, Optional, TypedDict
 
-from config.recommendation_config import RecommendationConfig
+from ...config.recommendation_config import RecommendationConfig
 from ai_features.schemas.book import Book
-from scoring.normalization import redistribute_weights
-from scoring.similarity_methods.metadata_similarity import metadata_similarity
-from scoring.similarity_methods.semantic_similarity import semantic_similarity
+from ..normalization import redistribute_weights
+from .metadata_similarity import metadata_similarity
+from .semantic_similarity import semantic_similarity
 
 
 class BookSimilarityComponents(TypedDict):

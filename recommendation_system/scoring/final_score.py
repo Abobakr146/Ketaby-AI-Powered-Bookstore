@@ -38,16 +38,16 @@ from typing import Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from config.recommendation_config import RecommendationConfig
+from ..config.recommendation_config import RecommendationConfig
 from ai_features.schemas.book import Book
 from ai_features.schemas.interaction import Interaction
 from ai_features.schemas.user import User
 # from scoring.behavioral import calculate_behavioral_score
-from scoring.behavioral import BehavioralEvidence, get_behavioral_evidence, calculate_behavioral_score_from_evidence
-from scoring.normalization import redistribute_weights
+from .behavioral import BehavioralEvidence, get_behavioral_evidence, calculate_behavioral_score_from_evidence
+from .normalization import redistribute_weights
 #from scoring.preference import calculate_preference_score
-from scoring.preference import PreferenceBreakdown, calculate_preference_breakdown
-from scoring.top_rated import calculate_top_rated_score
+from .preference import PreferenceBreakdown, calculate_preference_breakdown
+from .top_rated import calculate_top_rated_score
 # from scoring.user_state import determine_user_state
 
 
