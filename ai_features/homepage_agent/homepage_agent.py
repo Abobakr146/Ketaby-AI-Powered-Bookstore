@@ -265,7 +265,7 @@ class HomepageAgent:
             )
 
         @tool
-        def why_recommended(book_id: str) -> str:
+        def why_recommended(book_id: str, state: Annotated[HomepageAgentState, InjectedState]) -> str:
             """Explain why a specific book was recommended to the current user. used only for the recommended books from the personalized_recommendation tool"""
             if self.personalization is None:
                 return json.dumps(
@@ -279,7 +279,7 @@ class HomepageAgent:
                     ensure_ascii=False,
                 )
             return json.dumps(
-                self.personalization.why_recommended(book_id=str(book_id)),
+                self.personalization.why_recommended(book_id=str(book_id), language=state.get("language", "en")),
                 ensure_ascii=False,
             )
 
