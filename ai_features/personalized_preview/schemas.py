@@ -1,6 +1,22 @@
 from typing import List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+LANGUAGE_NAMES = {
+    "en": "English",
+    "ar": "Arabic",
+}
+
+
+def normalize_language(language: Optional[str]) -> str:
+    """Normalize a language code to an app language code."""
+    code = str(language or "en").strip().lower().replace("_", "-")
+    if code.startswith("ar"):
+        return "ar"
+    if code.startswith("en"):
+        return "en"
+    return "en"
 
 
 class InteractionContext(BaseModel):
@@ -27,10 +43,17 @@ class PreviewContext(BaseModel):
 
 
 class PreviewRequest(BaseModel):
-    language: str = "en"
+    language: Optional[str] = None
     book_title: str
     book_description: str
     book_topics: List[str] = Field(default_factory=list)
     book_related_subjects: List[str] = Field(default_factory=list)
     book_chapters_level2: List[str] = Field(default_factory=list)
     reader_context: PreviewContext
+
+    @field_validator("language", mode="before")
+    @classmethod
+    def _normalize_language(cls, value: Optional[str]) -> Optional[str]:
+        if value is None or not str(value).strip():
+            return None
+        return normalize_language(value)
