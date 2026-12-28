@@ -207,6 +207,11 @@ Or from the repo root: `npm run dev:web` / `npm run build:web` / `npm run dev:ap
   `feature/comments-moderation`): `APPROVE` publishes immediately, `REVIEW`
   goes to the admin moderation queue, and `REJECT` is withheld from the
   storefront (`REVIEW_MODERATION_ENABLED=0` disables screening).
+- **AI review summaries:** book pages show an Amazon-style "What readers are
+  saying" card: an AI-written summary of the published reviews plus clickable
+  keyword chips (e.g. *clear explanations*, *slow pacing*) with sentiment and
+  mention counts. Selecting a chip filters the review list to the reviews that
+  support that theme. See [AI review summaries](#ai-review-summaries).
 - **Bag/wishlist:** guest state persisted in `localStorage`.
 - **Checkout (real):** `createOrder` mutation records the order (items,
   prices, FOLIO10 promo, 8% tax) server-side for API books; any local-only
@@ -329,6 +334,57 @@ To test without touching the real Google endpoints:
 cd apps/api && python manage.py test apps.accounts
 ```
 
+## AI review summaries
+
+Book pages include a synthesized review summary and Amazon-style keyword
+themes generated from the book's **published** Ketaby reviews:
+
+- `ai_features/reviews_summary/` holds the prompts, Pydantic schemas, and
+  `ReviewSummaryService`. It asks the shared LLM client for structured output
+  (`SummaryDraft`: a 2–3 sentence balanced summary + 3–6 keyword themes with
+  `positive` / `negative` / `mixed` / `neutral` sentiment and supporting review
+  indices), then maps those indices back to review IDs. Review text is treated
+  as untrusted data.
+- `apps/api/apps/reviews/summary.py` bridges Django: it aggregates published
+  reviews only (pending/rejected reviews are excluded), caps the prompt at the
+  60 newest reviews, and caches the result in Django's cache keyed by a
+  fingerprint of the book + published reviews. Adding, editing, deleting, or
+  moderating a review automatically invalidates the cache entry.
+- If no LLM is configured (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`) or the
+  LLM call fails, the service falls back to a deterministic extractive summary
+  (rating breakdown + frequent review terms as keyword chips) and labels it as
+  a non-AI summary in the UI. `REVIEW_SUMMARIES_ENABLED=0` disables summaries
+  entirely and the card is hidden.
+- `apps/web/src/components/ReviewSummaryCard.jsx` renders the card and keyword
+  chips; clicking a chip filters the reviews below using the keyword's
+  supporting review IDs (click again or "Clear keyword filter" to reset).
+
+```graphql
+query ($bookId: UUID!) {
+  reviewSummary(bookId: $bookId) {
+    summary
+    source # "ai" | "fallback"
+    reviewCount
+    totalReviews
+    averageRating
+    generatedAt
+    keywords {
+      label
+      sentiment
+      mentionCount
+      reviewIds
+    }
+  }
+}
+```
+
+`reviewSummary` returns `null` when summaries are disabled or the book has no
+published reviews, and `BOOK_NOT_FOUND` for unknown/unpublished books.
+
+`python manage.py test apps.reviews` covers the AI path (with a mocked LLM),
+keyword review-ID mapping, cache invalidation, the deterministic fallback, and
+the GraphQL contract.
+
 ## Automatic review moderation
 
 Reviews submitted through `createReview` and edited through `updateReview`
@@ -375,7 +431,7 @@ backend mocked; the pure rule/decision helpers are tested directly.
 - `GET /api/auth/google/status/` · `/login/` · `/callback/` — Google OAuth 2.0
 - `POST /graphql/` — queries: `books`, `book`, `categories`, `authors`,
   `recommendations`, `whyRecommended`, `personalizedPreview`,
-  `bookReviews`, `journalArticles`, `myReadingList`, `myReviews`;
+  `bookReviews`, `reviewSummary`, `journalArticles`, `myReadingList`, `myReviews`;
   mutations: `createReview`, `createOrder` (incl. server-side `FOLIO10`
   promo), `setReadingStatus`, `removeReadingStatus`,
   `updatePreferences`, `updateProfile`

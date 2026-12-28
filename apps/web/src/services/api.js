@@ -202,6 +202,21 @@ export async function fetchReviews(bookId, options = {}) {
   return data.bookReviews || [];
 }
 
+// AI-generated review summary + clickable keyword themes (Amazon-style).
+// Returns null when the book has no published reviews or the feature is off.
+export async function fetchReviewSummary(bookId) {
+  const data = await graphql(
+    `query ($bookId: UUID!) {
+       reviewSummary(bookId: $bookId) {
+         summary source reviewCount totalReviews averageRating generatedAt
+         keywords { label sentiment mentionCount reviewIds }
+       }
+     }`,
+    { bookId }
+  );
+  return data.reviewSummary || null;
+}
+
 export async function createReview(bookId, rating, title, body) {
   const data = await graphql(
     `mutation ($bookId: UUID!, $rating: Int!, $title: String, $body: String) {

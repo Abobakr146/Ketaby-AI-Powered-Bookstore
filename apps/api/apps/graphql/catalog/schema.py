@@ -6,8 +6,15 @@ from .resolvers import (
     resolve_book_reviews,
     resolve_books,
     resolve_categories,
+    resolve_review_summary,
 )
-from .types import AuthorType, BookType, CategoryType, ReviewType
+from .types import (
+    AuthorType,
+    BookType,
+    CategoryType,
+    ReviewSummaryType,
+    ReviewType,
+)
 
 
 class CatalogQueries:
@@ -38,6 +45,11 @@ class CatalogQueries:
         sort=graphene.String(),
         limit=graphene.Int(default_value=20),
         offset=graphene.Int(default_value=0),
+    )
+
+    review_summary = graphene.Field(
+        ReviewSummaryType,
+        book_id=graphene.UUID(required=True),
     )
 
     @staticmethod
@@ -73,3 +85,7 @@ class CatalogQueries:
         return resolve_book_reviews(
             info, book_id, rating=rating, sort=sort, limit=limit, offset=offset
         )
+
+    @staticmethod
+    def resolve_review_summary(root, info, book_id):
+        return resolve_review_summary(info, book_id)
