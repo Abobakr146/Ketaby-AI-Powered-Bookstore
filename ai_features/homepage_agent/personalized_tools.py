@@ -70,7 +70,7 @@ class HomepagePersonalization:
             },
         }
 
-    def why_recommended(self, *, book_id: str) -> Dict[str, Any]:
+    def why_recommended(self, *, book_id: str, language: Optional[str] = None) -> Dict[str, Any]:
         """Explain why a book was recommended to the injected reader."""
         if self.why_recommended_service is None:
             return {
@@ -94,6 +94,7 @@ class HomepagePersonalization:
             self.user_id,
             str(book_id),
             item.reasons,
+            language=language,
         )
         return {
             "book_id": str(book_id),
@@ -130,7 +131,7 @@ class HomepagePersonalization:
         )
         return result, books
 
-    def preview(self, *, book_id: str, language: str = "en") -> Dict[str, Any]:
+    def preview(self, *, book_id: str, language: Optional[str] = None) -> Dict[str, Any]:
         """Generate a personalized preview for one catalog book."""
         user, states, interactions = load_reader_data(self.user_id)
         books = self._catalog()

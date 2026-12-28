@@ -245,6 +245,13 @@ def _row_to_book(
     )
 
 
+def _preferred_language(value: Any) -> str:
+    code = str(value or "en").strip().lower().replace("_", "-")
+    if code.startswith("ar"):
+        return "ar"
+    return "en"
+
+
 def _row_to_user(
     row: Dict[str, Any],
     *,
@@ -267,6 +274,7 @@ def _row_to_user(
         favorite_authors=_string_list(row.get("favorite_authors")),
         goals=_goal_list(row.get("goals")),
         goals_embeddings=goals_embeddings,
+        preferred_language=_preferred_language(row.get("preferred_language")),
     )
 
 
@@ -366,7 +374,7 @@ def load_users_from_db(
     Preview:   load_users_from_db()
     Recommend: load_users_from_db(include_embeddings=True)
     """
-    columns = ["user_id", "favorite_authors", "preferred_topics", "goals"]
+    columns = ["user_id", "favorite_authors", "preferred_topics", "goals", "preferred_language"]
     if include_embeddings:
         columns.append(
             _embedding_column(USER_GOAL_EMBEDDING_COLUMNS, embedding_model)
