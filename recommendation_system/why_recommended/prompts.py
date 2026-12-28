@@ -8,14 +8,30 @@ from ai_features.schemas.recommendation import RecommendationReason
 # cached explanations are not reused with a new prompt.
 PROMPT_VERSION = "v1"
 
+LANGUAGE_NAMES = {
+    "en": "English",
+    "ar": "Arabic",
+}
+
+
+def normalize_language(language: str | None) -> str:
+    """Normalize a language code to an app language code."""
+    code = str(language or "en").strip().lower().replace("_", "-")
+    if code.startswith("ar"):
+        return "ar"
+    if code.startswith("en"):
+        return "en"
+    return "en"
 
 SYSTEM_PROMPT = """
 You write the "Why Recommended" explanation for ONE book recommendation.
 
 You will receive a JSON list of structured reasons. Each reason was
 produced from the reader's real data.
-Turn those reasons into ONE short, natural, friendly, engaging English paragraph
-(2 to 4 sentences) addressed to the reader as "you".
+Turn those reasons into ONE short, natural, friendly, engaging paragraph
+(2 to 4 sentences) addressed to the reader as "you", written in the language
+requested in the user message. Do not mix languages. Keep book titles and
+author names exactly as provided in the data.
 
 RULES:
 
@@ -38,16 +54,22 @@ Return ONLY the paragraph.
 """
 
 
-def build_user_prompt(reasons: List[RecommendationReason]) -> str:
+def build_user_prompt(
+    reasons: List[RecommendationReason],
+    language: str = "en",
+) -> str:
     """Build the user message for one book's reasons."""
     payload = json.dumps(
         [_reason_payload(reason) for reason in reasons],
         ensure_ascii=False,
         indent=2,
     )
+    code = normalize_language(language)
 
     return f"""
 Write the "Why Recommended" explanation using these structured reasons.
+Write the whole paragraph in {LANGUAGE_NAMES[code]} ({code}).
+Keep every book title and author name exactly as written in the data.
 
 <REASONS>
 {payload}
