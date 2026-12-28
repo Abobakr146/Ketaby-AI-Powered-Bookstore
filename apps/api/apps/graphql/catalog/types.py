@@ -90,6 +90,27 @@ class RatingSummaryType(graphene.ObjectType):
     distribution = graphene.List(graphene.Int, required=True)
 
 
+class ReviewSummaryKeywordType(graphene.ObjectType):
+    """An Amazon-style clickable theme extracted from reader reviews."""
+
+    label = graphene.String(required=True)
+    sentiment = graphene.String(required=True)
+    mention_count = graphene.Int(required=True)
+    review_ids = graphene.List(graphene.NonNull(graphene.ID), required=True)
+
+
+class ReviewSummaryType(graphene.ObjectType):
+    summary = graphene.String(required=True)
+    keywords = graphene.List(
+        graphene.NonNull(ReviewSummaryKeywordType), required=True
+    )
+    review_count = graphene.Int(required=True)
+    total_reviews = graphene.Int(required=True)
+    average_rating = graphene.Float()
+    source = graphene.String(required=True)
+    generated_at = graphene.DateTime()
+
+
 def _fallback_summary(book):
     """Aggregate query fallback for book instances without queryset annotation.
 

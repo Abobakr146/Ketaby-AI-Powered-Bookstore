@@ -11,11 +11,16 @@ import {
 } from '../lib/books.js';
 import * as api from '../services/api.js';
 import { describeRecommendationReason } from '../lib/recommendations.js';
+import {
+  filterReviewsByKeyword,
+  normalizeReviewSummary,
+} from '../lib/reviewSummary.js';
 import BookCard from '../components/BookCard.jsx';
 import BookCover from '../components/BookCover.jsx';
 import QuantitySelector from '../components/QuantitySelector.jsx';
 import RatingSummary from '../components/RatingSummary.jsx';
 import ReviewModal from '../components/ReviewModal.jsx';
+import ReviewSummaryCard from '../components/ReviewSummaryCard.jsx';
 import Stars from '../components/Stars.jsx';
 
 export default function BookPage() {
@@ -41,6 +46,10 @@ export default function BookPage() {
   const [detailQty, setDetailQty] = useState(1);
   const [reviews, setReviews] = useState([]);
   const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [reviewSummary, setReviewSummary] = useState(null);
+  const [reviewSummaryLoading, setReviewSummaryLoading] = useState(false);
+  const [reviewSummaryVersion, setReviewSummaryVersion] = useState(0);
+  const [activeKeyword, setActiveKeyword] = useState(null);
   const [ratingFilter, setRatingFilter] = useState(null);
   const [reviewSort, setReviewSort] = useState('newest');
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
@@ -61,6 +70,8 @@ export default function BookPage() {
     setDescriptionExpanded(false);
     setRatingFilter(null);
     setReviewSort('newest');
+    setReviewSummary(null);
+    setActiveKeyword(null);
     setPersonalPreview('');
     setWhyRecommended(null);
     setForYouLoading(false);
@@ -146,6 +157,33 @@ export default function BookPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeBookId, ratingFilter, reviewSort, user?.id]);
 
+  // AI review summary + keyword themes. Progressive: the page renders fine
+  // when summaries are disabled or the request fails.
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeBookId || !isUuid(activeBookId)) {
+      setReviewSummary(null);
+      setReviewSummaryLoading(false);
+      return undefined;
+    }
+    setReviewSummary(null);
+    setReviewSummaryLoading(true);
+    api
+      .fetchReviewSummary(activeBookId)
+      .then((payload) => {
+        if (!cancelled) setReviewSummary(normalizeReviewSummary(payload));
+      })
+      .catch(() => {
+        if (!cancelled) setReviewSummary(null);
+      })
+      .finally(() => {
+        if (!cancelled) setReviewSummaryLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeBookId, reviewSummaryVersion]);
+
   if (!activeBook) {
     return (
       <section className="max-w-[560px] mx-auto px-5 py-20 text-center space-y-5">
@@ -171,6 +209,12 @@ export default function BookPage() {
   const myReview = user
     ? myReviews.find((r) => String(r.bookId) === String(book.id))
     : null;
+  const visibleReviews = filterReviewsByKeyword(reviews, activeKeyword);
+  const handleSelectKeyword = (keyword) => {
+    setActiveKeyword((current) =>
+      current && current.label === keyword.label ? null : keyword
+    );
+  };
 
   const openWriteModal = () => {
     if (!user || !isUuid(book.id)) {
@@ -199,6 +243,7 @@ export default function BookPage() {
       setEditingReview(null);
       setRatingFilter(null);
       await Promise.allSettled([refreshBooks(), refreshReviews(), loadReviews(book.id, { rating: null })]);
+      setReviewSummaryVersion((version) => version + 1);
       const status = saved?.status || 'PUBLISHED';
       if (status === 'PENDING') {
         showToast(wasEditing ? 'Review updated — sent for moderation' : 'Review sent for moderation');
@@ -219,6 +264,7 @@ export default function BookPage() {
     try {
       await api.deleteReview(myReview.id);
       await Promise.allSettled([refreshBooks(), refreshReviews(), loadReviews(book.id)]);
+      setReviewSummaryVersion((version) => version + 1);
       showToast('Review deleted');
     } catch (err) {
       showToast(err.message || 'Could not delete your review.');
@@ -234,6 +280,7 @@ export default function BookPage() {
     try {
       await api.reportReview(review.id, 'Reported by reader');
       await Promise.allSettled([refreshBooks(), loadReviews(book.id)]);
+      setReviewSummaryVersion((version) => version + 1);
       showToast('Review sent to moderation');
     } catch (err) {
       showToast(err.message || 'Could not report this review.');
@@ -628,6 +675,13 @@ export default function BookPage() {
           onSelectRating={setRatingFilter}
         />
 
+        <ReviewSummaryCard
+          summary={reviewSummary}
+          loading={reviewSummaryLoading}
+          activeKeyword={activeKeyword}
+          onSelectKeyword={handleSelectKeyword}
+        />
+
         {myReview && myReview.status === 'PENDING' && (
           <div className="bg-[#F3E9D2] border border-[#8A6D1F]/25 rounded-[4px] px-5 py-3 text-[13px] text-[#6D5417]">
             Your review is currently in the moderation queue and isn&apos;t publicly visible.
@@ -642,6 +696,7 @@ export default function BookPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 text-[12.5px]">
           <span className="text-[#5A5347]">
             {ratingFilter ? `Showing ${ratingFilter}★ reviews` : 'All reader reviews'}
+            {activeKeyword ? ` mentioning “${activeKeyword.label}”` : ''}
           </span>
           <label className="inline-flex items-center gap-2">
             <span className="text-[#8A8072]">Sort:</span>
@@ -669,9 +724,26 @@ export default function BookPage() {
               No {ratingFilter}★ reviews yet.
             </p>
           ) : null
+        ) : visibleReviews.length === 0 ? (
+          <div className="reading-text text-[16px] text-[#8A8072] space-y-2">
+            <p>
+              No reviews match “{activeKeyword?.label}”
+              {ratingFilter ? ` at ${ratingFilter}★` : ''}.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveKeyword(null);
+                setRatingFilter(null);
+              }}
+              className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#2F4A3C] underline decoration-[#2F4A3C]/30 underline-offset-[4px] hover:decoration-[#2F4A3C] cursor-pointer"
+            >
+              Show all reviews
+            </button>
+          </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {reviews.map((rev) => (
+            {visibleReviews.map((rev) => (
               <article
                 key={rev.id}
                 className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-6 flex flex-col justify-between gap-4"

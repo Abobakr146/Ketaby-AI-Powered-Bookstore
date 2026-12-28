@@ -1,3 +1,5 @@
+import logging
+
 from django.db import models
 from django.db.models import Exists, OuterRef
 from graphql import GraphQLError
@@ -9,6 +11,8 @@ from apps.reviews.models import Review, ReviewHelpfulVote
 
 from .filters import apply_books_filters
 from .sorters import apply_books_sort
+
+logger = logging.getLogger(__name__)
 
 
 def _published_books():
@@ -59,6 +63,23 @@ def resolve_book(info, id):
     if book is not None:
         _attach_reader_access(info, [book])
     return book
+
+
+def resolve_review_summary(info, book_id):
+    book = Book.objects.filter(
+        id=book_id, status=BookStatus.PUBLISHED
+    ).first()
+    if book is None:
+        raise GraphQLError(
+            "Book not found.", extensions={"code": "BOOK_NOT_FOUND"}
+        )
+    try:
+        from apps.reviews.summary import get_review_summary
+
+        return get_review_summary(book)
+    except Exception:  # noqa: BLE001 - summaries are progressive enhancement
+        logger.exception("Review summary failed for book %s", book_id)
+        return None
 
 
 def _attach_reader_access(info, books):

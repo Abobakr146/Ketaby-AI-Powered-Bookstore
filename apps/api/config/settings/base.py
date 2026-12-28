@@ -23,6 +23,14 @@ REVIEW_MODERATION_ENABLED = os.environ.get(
     "REVIEW_MODERATION_ENABLED", "1"
 ).strip().lower() not in ("0", "false", "no", "off")
 
+# AI-generated review summaries + keyword themes on book pages (GraphQL
+# reviewSummary). Uses the shared LLM client when configured, with a
+# deterministic extractive fallback. Set REVIEW_SUMMARIES_ENABLED=0 to hide
+# the feature entirely.
+REVIEW_SUMMARIES_ENABLED = os.environ.get(
+    "REVIEW_SUMMARIES_ENABLED", "1"
+).strip().lower() not in ("0", "false", "no", "off")
+
 # Reader recommendations (recommendation-system branch) and AI-written
 # personalized book previews (personalized-preview branch).
 RECOMMENDATIONS_ENABLED = os.environ.get(
