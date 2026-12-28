@@ -6,10 +6,16 @@ from ai_features.cache.redis_cache import RedisCache
 from ai_features.llm.client import LLMClient, LLMError, get_llm_client
 from ai_features.schemas.recommendation import RecommendationReason
 
+from typing import List, Optional
+
+from ai_features.db.connection import DatabaseConfigError
+from ai_features.db.loaders import DatabaseLoadError, load_users_from_db
+
 from recommendation_system.why_recommended.prompts import (
     PROMPT_VERSION,
     SYSTEM_PROMPT,
     build_user_prompt,
+    normalize_language,
 )
 
 
@@ -18,6 +24,18 @@ from recommendation_system.why_recommended.prompts import (
 # degraded answer for a week.
 EXPLANATION_CACHE_TTL = 7 * 24 * 60 * 60
 
+def _profile_language(user_id: str) -> Optional[str]:
+    """Read the reader's current preferred language from the profile."""
+    try:
+        users = load_users_from_db(str(user_id))
+    except (DatabaseConfigError, DatabaseLoadError):
+        return None
+
+    user = next(iter(users.values()), None)
+    value = getattr(user, "preferred_language", None) if user else None
+    if not value:
+        return None
+    return normalize_language(value)
 
 class WhyRecommendedService:
 
@@ -36,6 +54,7 @@ class WhyRecommendedService:
         user_id: str,
         book_id: str,
         reasons: List[RecommendationReason],
+        language: Optional[str] = None,
     ) -> str:
         """
         One short paragraph explaining why `book_id` was recommended to
@@ -43,8 +62,13 @@ class WhyRecommendedService:
         """
         if not reasons:
             return ""
+        language = (
+            normalize_language(language)
+            if language
+            else (_profile_language(user_id) or "en")
+        )
 
-        key = self._cache_key(user_id, book_id, reasons)
+        key = self._cache_key(user_id, book_id, reasons, language)
 
         #cached = self.cache.get(key)
         #if cached:
@@ -54,12 +78,12 @@ class WhyRecommendedService:
             text = self.client.generate(
                 messages=[
                     {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": build_user_prompt(reasons)},
+                    {"role": "user", "content": build_user_prompt(reasons, language)},
                 ],
                 temperature=0.4,
             ).text.strip()
         except LLMError:
-            return _fallback_template(reasons)
+            return _fallback_template(reasons, language)
 
         #if text:
             #self.cache.set(key=key, value=text, ttl=self.ttl)
@@ -71,6 +95,7 @@ class WhyRecommendedService:
         user_id: str,
         book_id: str,
         reasons: List[RecommendationReason],
+        language: str = "en",
     ) -> str:
         """
         Stable across processes and restarts: Python's built-in hash()
@@ -82,14 +107,17 @@ class WhyRecommendedService:
             ensure_ascii=False,
         )
         digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
-        return f"why:{PROMPT_VERSION}:{user_id}:{book_id}:{digest}"
+        language = normalize_language(language)
+        return f"why:{PROMPT_VERSION}:{language}:{user_id}:{book_id}:{digest}"
 
 
-def _fallback_template(reasons: List[RecommendationReason]) -> str:
-    """
-    Deterministic English paragraph used when the LLM is unavailable.
-    Reasons only — never the book description, never a number.
-    """
+def _fallback_template(
+    reasons: List[RecommendationReason],
+    language: str = "en",
+) -> str:
+    if normalize_language(language) == "ar":
+        return _fallback_arabic(reasons)
+
     clauses: List[str] = []
 
     for reason in reasons:
@@ -116,10 +144,39 @@ def _fallback_template(reasons: List[RecommendationReason]) -> str:
     return f"We think you will enjoy this book because {_join(unique)}."
 
 
-def _join(items: List[str]) -> str:
+def _fallback_arabic(reasons: List[RecommendationReason]) -> str:
+    clauses: List[str] = []
+
+    for reason in reasons:
+        topics = reason.matched_topics + reason.matched_related_subjects
+        if topics:
+            clauses.append(f"يتناول {_join(topics[:3], 'ar')}")
+        if reason.matched_authors:
+            clauses.append(f"وهو من تأليف {_join(reason.matched_authors[:3], 'ar')}")
+        if reason.matched_goals:
+            clauses.append(f"ويدعم هدفك في {_join(reason.matched_goals[:2], 'ar')}")
+        if reason.related_book_title:
+            clauses.append(f"وهو مشابه لكتاب {reason.related_book_title}")
+        if reason.rating_score is not None:
+            clauses.append("ويحظى بتقييم عالٍ من القراء")
+
+    unique: List[str] = []
+    for clause in clauses:
+        if clause not in unique:
+            unique.append(clause)
+
+    if not unique:
+        return "هذا الكتاب يناسب ملفك في القراءة."
+
+    return f"نعتقد أنك ستستمتع بهذا الكتاب لأنه {_join(unique, 'ar')}."
+
+
+def _join(items: List[str], language: str = "en") -> str:
     items = [item for item in items if item]
     if not items:
         return ""
     if len(items) == 1:
         return items[0]
+    if normalize_language(language) == "ar":
+        return "، ".join(items[:-1]) + " و" + items[-1]
     return ", ".join(items[:-1]) + " and " + items[-1]

@@ -5,8 +5,9 @@
 # onboarding or simply hasn't set a given preference yet.
 
 from typing import List, Optional
-
+from datetime import datetime
 from pydantic import BaseModel, Field
+from ai_features.schemas.enums import PreferredLanguage
 
 
 class User(BaseModel):
@@ -24,6 +25,11 @@ class User(BaseModel):
 
     goals_embeddings: Optional[List[List[float]]] = None
 
+    # Reading-coach fields (optional so recommendation loaders are unaffected).
+    monthly_books_goal: Optional[int] = Field(default=None, ge=0)
+    goal_updated_at: Optional[datetime] = None
+    preferred_language: Optional[PreferredLanguage] = None
+    
     model_config = {"frozen": True}
     
     @property
