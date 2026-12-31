@@ -1,0 +1,191 @@
+import { useState } from 'react';
+import { NavLink, Outlet } from 'react-router-dom';
+import {
+  BookOpen,
+  Building2,
+  ExternalLink,
+  FolderTree,
+  LayoutDashboard,
+  LogOut,
+  MapPin,
+  Menu,
+  ShoppingCart,
+  Star,
+  ThumbsUp,
+  Tags,
+  UserRound,
+  Users,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext.jsx';
+
+export default function AdminShell() {
+  const { user, navCounts, can, logout } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const storefrontUrl = import.meta.env.DEV ? 'http://localhost:5174/' : '/';
+
+  const groups = [];
+  const operations = [
+    { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  ];
+  if (can('orders', 'view')) {
+    operations.push({ to: '/orders', label: 'Orders', icon: ShoppingCart });
+  }
+  if (can('reviews', 'view')) {
+    operations.push({
+      to: '/reviews',
+      label: 'Reviews',
+      icon: Star,
+      badge: navCounts.pendingReviews,
+    });
+  }
+  groups.push({ label: 'Operations', items: operations });
+
+  const catalog = [];
+  if (can('books', 'view')) {
+    catalog.push({
+      to: '/books',
+      label: 'Books',
+      icon: BookOpen,
+      badge: navCounts.lowStock,
+    });
+  }
+  if (can('authors', 'view')) {
+    catalog.push({ to: '/authors', label: 'Authors', icon: Users });
+  }
+  if (can('categories', 'view')) {
+    catalog.push({ to: '/categories', label: 'Categories', icon: FolderTree });
+  }
+  if (can('publishers', 'view')) {
+    catalog.push({ to: '/publishers', label: 'Publishers', icon: Building2 });
+  }
+  if (catalog.length) groups.push({ label: 'Catalog', items: catalog });
+
+  const community = [];
+  if (can('helpfulVotes', 'view')) {
+    community.push({ to: '/helpful-votes', label: 'Helpful votes', icon: ThumbsUp });
+  }
+  if (can('accounts')) {
+    community.push(
+      { to: '/users', label: 'Users', icon: UserRound },
+      { to: '/addresses', label: 'Addresses', icon: MapPin }
+    );
+  }
+  if (community.length) groups.push({ label: 'Community', items: community });
+
+  const displayName =
+    `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || user?.username;
+
+  return (
+    <div className="flex min-h-screen bg-paper">
+      {mobileOpen && (
+        <button
+          type="button"
+          className="fixed inset-0 z-30 bg-moss/40 lg:hidden"
+          aria-label="Close navigation"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-forest-deep text-[#F5F0E6] transition-transform lg:static lg:translate-x-0 ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="border-b border-white/10 px-5 py-5">
+          <div className="font-serif text-xl font-semibold tracking-[0.01em]">Ketaby</div>
+          <div className="mt-0.5 text-[11px] uppercase tracking-[0.18em] text-brass">
+            Administration
+          </div>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Admin navigation">
+          {groups.map((group) => (
+            <div key={group.label} className="mb-5">
+              <div className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
+                {group.label}
+              </div>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      onClick={() => setMobileOpen(false)}
+                      className={({ isActive }) =>
+                        `flex items-center gap-2.5 rounded-[4px] px-2.5 py-2 text-sm transition-colors ${
+                          isActive
+                            ? 'bg-forest text-paper'
+                            : 'text-white/80 hover:bg-white/10 hover:text-paper'
+                        }`
+                      }
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="flex-1">{item.label}</span>
+                      {item.badge > 0 && (
+                        <span className="rounded-full bg-brass px-1.5 py-0.5 text-[10px] font-bold leading-none text-ink">
+                          {item.badge}
+                        </span>
+                      )}
+                    </NavLink>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        <div className="border-t border-white/10 px-4 py-4">
+          <a
+            href={storefrontUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 text-xs text-white/75 hover:text-brass"
+          >
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            View storefront
+          </a>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-paper/95 px-4 py-3 backdrop-blur sm:px-6">
+          <button
+            type="button"
+            className="rounded p-1.5 text-ink-soft hover:bg-paper-deep lg:hidden"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open navigation"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <div className="hidden text-xs text-ink-mute sm:block">
+            Ketaby operations console
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="text-right leading-tight">
+              <div className="text-sm font-medium">{displayName}</div>
+              <div className="text-[11px] text-ink-mute">
+                {user?.isSuperuser ? 'Superuser' : 'Staff'} · {user?.email}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => logout()}
+              className="inline-flex items-center gap-1.5 rounded-[4px] border border-ink/15 px-2.5 py-1.5 text-xs text-ink-soft hover:border-forest hover:text-forest"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              Sign out
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-[1400px]">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

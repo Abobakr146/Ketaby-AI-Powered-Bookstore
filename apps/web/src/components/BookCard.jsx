@@ -38,7 +38,7 @@ export default function BookCard({ book, showRating = false, subline = null }) {
         <span className="text-[#8A8072]">{book.author}</span>
         <span className="font-semibold text-[#26231D]">{formatPrice(book.price)}</span>
       </div>
-      {stock.known && stock.tone !== 'ok' && (
+      {!book.isEbook && stock.known && stock.tone !== 'ok' && (
         <div
           className={`text-[11px] font-semibold uppercase tracking-[0.06em] mt-1 ${
             stock.tone === 'out' ? 'text-[#9B3B30]' : 'text-[#B08A4F]'

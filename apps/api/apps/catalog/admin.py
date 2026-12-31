@@ -12,7 +12,14 @@ from django.utils.translation import ngettext
 
 from apps.catalog.enums import BookStatus
 from apps.catalog.models import Author, Book, Category, DigitalAsset, Publisher
-from apps.catalog.services import restock, set_price, set_status, set_stock
+from apps.catalog.services import (
+    publication_warnings,
+    restock,
+    set_price,
+    set_status,
+    set_stock,
+)
+from apps.core.admin_policy import BOOK_IMPORT_FIELDS
 from apps.core.admin_utils import log_bulk_action
 
 LOW_STOCK_THRESHOLD = 5
@@ -143,7 +150,7 @@ class BookAdmin(admin.ModelAdmin):
             # Slugs key /book/<slug> URLs and Backblaze asset paths.
             fields.append("slug")
         if not (request.user and request.user.is_superuser):
-            fields.extend(["meta_data", "drm_protected", "subscription_eligible"])
+            fields.extend(BOOK_IMPORT_FIELDS)
         return tuple(fields)
 
     def get_prepopulated_fields(self, request, obj=None):
@@ -164,20 +171,8 @@ class BookAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
 
     def _warn_if_incomplete(self, request, books):
-        broken = [
-            book.title
-            for book in books
-            if book.price is None or book.stock == 0
-        ]
-        if broken:
-            self.message_user(
-                request,
-                f"Published {len(broken)} book(s) with no price or no stock: "
-                + ", ".join(broken[:5])
-                + ("…" if len(broken) > 5 else "")
-                + ". Checkout will reject them until fixed.",
-                level=messages.WARNING,
-            )
+        for warning in publication_warnings(books):
+            self.message_user(request, warning, level=messages.WARNING)
 
     def _log_action(self, request, queryset, label, details=""):
         log_bulk_action(request, Book, queryset, label, details)

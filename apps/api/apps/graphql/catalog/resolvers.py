@@ -58,6 +58,40 @@ def resolve_books(info, offset, limit, search=None, category_slug=None, language
     return books
 
 
+def resolve_semantic_search(info, query, limit=10, threshold=None):
+    from apps.catalog.services.semantic_search import (
+        DEFAULT_SIMILARITY_THRESHOLD,
+        SemanticSearchError,
+        SemanticSearchInputError,
+        semantic_search_hits,
+    )
+
+    try:
+        hits = semantic_search_hits(
+            query,
+            limit=limit,
+            similarity_threshold=(
+                DEFAULT_SIMILARITY_THRESHOLD if threshold is None else threshold
+            ),
+        )
+    except SemanticSearchInputError as exc:
+        raise GraphQLError(str(exc), extensions={"code": "BAD_USER_INPUT"}) from exc
+    except SemanticSearchError as exc:
+        raise GraphQLError(
+            str(exc), extensions={"code": "SEMANTIC_SEARCH_UNAVAILABLE"}
+        ) from exc
+
+    if not hits:
+        return []
+    ordered_ids = [hit.book_id for hit in hits]
+    books_by_id = {
+        book.id: book for book in _published_books().filter(id__in=ordered_ids)
+    }
+    books = [books_by_id[book_id] for book_id in ordered_ids if book_id in books_by_id]
+    _attach_reader_access(info, books)
+    return books
+
+
 def resolve_book(info, id):
     book = _published_books().filter(id=id).first()
     if book is not None:

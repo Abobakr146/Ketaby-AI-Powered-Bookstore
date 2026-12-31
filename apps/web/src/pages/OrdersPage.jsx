@@ -87,7 +87,7 @@ export default function OrdersPage() {
           Your orders.
         </h1>
         <p className="reading-text text-[16.5px] text-[#5A5347] mt-2">
-          Past parcels, totals, and the books inside each one.
+          Past purchases, totals, and the ebooks saved to your library.
         </p>
       </div>
 
@@ -180,7 +180,7 @@ export default function OrdersPage() {
                             </div>
                           </div>
                           <div className="flex shrink-0 items-center gap-3">
-                            {item.book?.readerAccess?.canRead && (
+                            {item.book?.readerAccess?.canRead ? (
                               <button
                                 type="button"
                                 onClick={() => openReader(item.book.id)}
@@ -193,7 +193,16 @@ export default function OrdersPage() {
                                     : 'Read'}
                                 </span>
                               </button>
-                            )}
+                            ) : item.book?.readerAccess?.owned ? (
+                              <button
+                                type="button"
+                                onClick={() => navigateTo('library')}
+                                className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#2F4A3C]/30 px-3 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.05em] text-[#2F4A3C] hover:bg-[#2F4A3C] hover:text-[#F5F0E6] transition-colors cursor-pointer"
+                              >
+                                <BookOpen className="h-3.5 w-3.5" />
+                                <span>In library</span>
+                              </button>
+                            ) : null}
                             <div className="text-[14px] font-semibold">
                               {formatPrice(Number(item.unitPrice) * item.quantity)}
                             </div>
@@ -205,24 +214,36 @@ export default function OrdersPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-5 border-t border-[#DBD1BF] text-[13px]">
                       <div className="space-y-1.5">
                         <div className="eyebrow text-[10px] text-[#8A8072] mb-2">
-                          Delivery address
+                          {order.street || order.city || order.postalCode
+                            ? 'Delivery address'
+                            : 'Digital delivery'}
                         </div>
-                        <div className="text-[#3D372E] leading-relaxed">
-                          {order.firstName} {order.lastName}
-                          <br />
-                          {order.street}
-                          <br />
-                          {order.city}
-                          {order.state ? `, ${order.state}` : ''} {order.postalCode}
-                          <br />
-                          {order.country}
-                          {order.phone && (
-                            <>
-                              <br />
-                              {order.phone}
-                            </>
-                          )}
-                        </div>
+                        {order.street || order.city || order.postalCode ? (
+                          <div className="text-[#3D372E] leading-relaxed">
+                            {order.firstName} {order.lastName}
+                            <br />
+                            {order.street}
+                            <br />
+                            {order.city}
+                            {order.state ? `, ${order.state}` : ''} {order.postalCode}
+                            <br />
+                            {order.country}
+                            {order.phone && (
+                              <>
+                                <br />
+                                {order.phone}
+                              </>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="text-[#3D372E] leading-relaxed">
+                            {order.firstName} {order.lastName}
+                            <br />
+                            Saved to your Ketaby library
+                            <br />
+                            {order.email}
+                          </div>
+                        )}
                       </div>
                       <div className="space-y-1.5">
                         <div className="eyebrow text-[10px] text-[#8A8072] mb-2">Summary</div>

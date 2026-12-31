@@ -31,6 +31,13 @@ REVIEW_SUMMARIES_ENABLED = os.environ.get(
     "REVIEW_SUMMARIES_ENABLED", "1"
 ).strip().lower() not in ("0", "false", "no", "off")
 
+# Semantic search over Supabase pgvector book chunks (GraphQL semanticSearch).
+# Set SEMANTIC_SEARCH_ENABLED=0 to disable it and keep the storefront on its
+# keyword-search fallback without attempting to load the ML model.
+SEMANTIC_SEARCH_ENABLED = os.environ.get(
+    "SEMANTIC_SEARCH_ENABLED", "1"
+).strip().lower() not in ("0", "false", "no", "off")
+
 # Reader recommendations (recommendation-system branch) and AI-written
 # personalized book previews (personalized-preview branch).
 RECOMMENDATIONS_ENABLED = os.environ.get(
@@ -38,6 +45,12 @@ RECOMMENDATIONS_ENABLED = os.environ.get(
 ).strip().lower() not in ("0", "false", "no", "off")
 PERSONALIZED_PREVIEW_ENABLED = os.environ.get(
     "PERSONALIZED_PREVIEW_ENABLED", "1"
+).strip().lower() not in ("0", "false", "no", "off")
+
+# Serve the React admin SPA at /admin/. Set REACT_ADMIN_ENABLED=0 to route
+# /admin/ back to Django admin (which otherwise lives at /django-admin/).
+REACT_ADMIN_ENABLED = os.environ.get(
+    "REACT_ADMIN_ENABLED", "1"
 ).strip().lower() not in ("0", "false", "no", "off")
 
 # Protected in-browser PDF reader. Set PDF_READER_ENABLED=0 to hide/disable the
@@ -70,6 +83,7 @@ INSTALLED_APPS = [
     'apps.library',
     'apps.reading',
     'apps.billing',
+    'apps.admin_api',
     "graphene_django",
     "corsheaders",
 ]
@@ -147,7 +161,8 @@ CORS_ALLOWED_ORIGINS = [
     for origin in os.environ.get(
         "CORS_ALLOWED_ORIGINS",
         "http://localhost:5173,http://127.0.0.1:5173,"
-        "http://localhost:5174,http://127.0.0.1:5174",
+        "http://localhost:5174,http://127.0.0.1:5174,"
+        "http://localhost:5175,http://127.0.0.1:5175",
     ).split(",")
     if origin.strip()
 ]

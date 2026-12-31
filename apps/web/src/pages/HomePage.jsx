@@ -91,15 +91,15 @@ export default function HomePage() {
           <div className="lg:col-span-6 space-y-7">
             <div className="eyebrow inline-flex items-center gap-3 text-[#2F4A3C]">
               <span className="w-8 h-px bg-[#2F4A3C]" />
-              <span>Open access. Thoughtfully curated.</span>
+              <span>Open access. Hand-picked ebooks.</span>
             </div>
             <h1 className="font-serif text-[44px] sm:text-[58px] lg:text-[66px] font-semibold tracking-[-0.02em] leading-[1.03] text-[#26231D]">
               The research you need,{' '}
               <span className="italic font-medium text-[#2F4A3C]">closer than you think.</span>
             </h1>
             <p className="reading-text text-[18px] sm:text-[19px] leading-[1.65] text-[#5A5347] max-w-[470px]">
-              Peer-reviewed proceedings and technical guides in manufacturing, AI, energy
-              and sustainability — curated for curious minds.
+              Peer-reviewed ebooks in manufacturing, AI, energy and sustainability —
+              hand-picked for curious minds and saved to your library the moment you buy.
             </p>
             <div className="flex flex-wrap items-center gap-4 pt-1">
               <button
@@ -107,7 +107,7 @@ export default function HomePage() {
                 onClick={() => navigateTo('concierge')}
                 className="inline-flex items-center gap-2 px-7 py-3.5 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12.5px] font-semibold uppercase tracking-[0.09em] hover:bg-[#243A2E] transition-colors cursor-pointer"
               >
-                <span>Ask the concierge</span>
+                <span>Ask Book Finder</span>
                 <ArrowUpRight className="w-4 h-4" />
               </button>
               <button
@@ -115,7 +115,7 @@ export default function HomePage() {
                 onClick={() => navigateTo('discover')}
                 className="inline-flex items-center px-7 py-3.5 rounded-[3px] bg-transparent text-[#26231D] text-[12.5px] font-semibold uppercase tracking-[0.09em] border border-[#26231D]/25 hover:border-[#2F4A3C] hover:text-[#2F4A3C] transition-colors cursor-pointer"
               >
-                Explore the catalogue
+                Browse the catalog
               </button>
             </div>
             <p className="text-[12.5px] text-[#8A8072] pt-1">
@@ -165,21 +165,13 @@ export default function HomePage() {
                     {booksLoading
                       ? 'Loading the shelves…'
                       : booksSource === 'offline'
-                        ? 'Catalogue unavailable — start the API to browse books.'
+                        ? 'Catalog unavailable — start the API to browse books.'
                         : 'No books published yet.'}
                   </div>
                 )}
               </div>
-              <div
-                className="absolute bottom-6 right-5 sm:right-7 z-30 bg-[#FCFAF5] border border-[#26231D]/10 px-4 py-3 -rotate-[2deg] rounded-[2px] shadow-soft"
-              >
-                <div className="eyebrow text-[10px] text-[#2F4A3C]">The Ketaby Edit</div>
-                <div className="reading-text text-[14px] text-[#26231D] mt-0.5">
-                  Open access, peer reviewed
-                </div>
-              </div>
               <div className="absolute bottom-5 left-6 eyebrow text-[9.5px] text-[#2F4A3C]/80">
-                Open research. Thoughtful curation.
+                Open research. Hand-picked books.
               </div>
             </div>
           </div>
@@ -193,7 +185,7 @@ export default function HomePage() {
           </div>
           <div className="flex flex-wrap items-center gap-x-8 gap-y-2 text-[11px] font-medium uppercase tracking-[0.13em] text-[#5A5347]">
             <span>Open access</span>
-            <span>Curated by subject</span>
+            <span>Sorted by subject</span>
             <span>Made for researchers</span>
           </div>
         </div>
@@ -207,7 +199,7 @@ export default function HomePage() {
               Fresh from the open-access shelves
             </h2>
             <p className="reading-text text-[17px] text-[#5A5347] mt-2">
-              Peer-reviewed titles from across our subjects — no endless scrolling.
+              Peer-reviewed books from across our subjects — no endless scrolling.
             </p>
           </div>
           <button
@@ -225,7 +217,7 @@ export default function HomePage() {
             {booksLoading
               ? 'Loading the shelves…'
               : booksSource === 'offline'
-                ? 'Could not reach the Ketaby API — the catalogue is unavailable right now.'
+                ? 'Could not reach the Ketaby API — the catalog is unavailable right now.'
                 : 'No books published yet.'}
           </div>
         ) : (
@@ -284,20 +276,20 @@ export default function HomePage() {
       <section id="concierge" className="max-w-[1220px] mx-auto px-5 sm:px-8 pb-16 md:pb-24">
         <div className="bg-[#1E2922] rounded-[6px] p-7 sm:p-11 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-5 space-y-6">
-            <div className="eyebrow text-[#D8BD8A]">Meet your research concierge</div>
+            <div className="eyebrow text-[#D8BD8A]">Meet Book Finder</div>
             <h2 className="font-serif text-[34px] sm:text-[42px] font-semibold tracking-[-0.02em] leading-[1.08] text-[#F5F0E6]">
               A good recommendation starts with a question.
             </h2>
             <p className="reading-text text-[17px] leading-[1.65] text-[#F5F0E6]/70 max-w-[400px]">
-              Describe a topic, method, or research question — Folio will shortlist
-              the closest open-access titles.
+              Describe a topic, method, or research question — Book Finder will
+              find the closest open-access books.
             </p>
             <button
               type="button"
               onClick={() => navigateTo('concierge')}
               className="inline-flex items-center gap-2 px-7 py-3.5 rounded-[3px] bg-[#D8BD8A] text-[#26231D] text-[12.5px] font-semibold uppercase tracking-[0.09em] hover:bg-[#E4CEA3] transition-colors cursor-pointer"
             >
-              <span>Shortlist titles</span>
+              <span>Find books</span>
               <ArrowUpRight className="w-4 h-4" />
             </button>
           </div>
@@ -334,7 +326,7 @@ export default function HomePage() {
                 <span className="font-serif text-[13px] italic text-[#26231D]/70">{shelf.number}</span>
                 <div className="flex items-center gap-3">
                   <span className="text-[11px] font-semibold uppercase tracking-[0.09em] text-[#2F4A3C]">
-                    {counts[shelf.id]} {counts[shelf.id] === 1 ? 'title' : 'titles'}
+                    {counts[shelf.id]} {counts[shelf.id] === 1 ? 'book' : 'books'}
                   </span>
                   <ArrowUpRight className="w-4 h-4 text-[#26231D]/70" />
                 </div>

@@ -21,10 +21,12 @@ class Order(TimestampedModel):
     email = models.EmailField()
     first_name = models.CharField(max_length=150)
     last_name = models.CharField(max_length=150)
-    street = models.CharField(max_length=255)
-    city = models.CharField(max_length=127)
+    # Billing address is optional: digital orders (the primary storefront
+    # flow) do not need a shipping address.
+    street = models.CharField(max_length=255, blank=True, default="")
+    city = models.CharField(max_length=127, blank=True, default="")
     state = models.CharField(max_length=127, blank=True, default="")
-    postal_code = models.CharField(max_length=31)
+    postal_code = models.CharField(max_length=31, blank=True, default="")
     country = models.CharField(max_length=127, default="United States")
     phone = models.CharField(max_length=32, blank=True, default="")
     payment_method = models.CharField(max_length=20, default="card")

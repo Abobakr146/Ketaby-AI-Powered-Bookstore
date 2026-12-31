@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, BookOpen, Sparkles } from 'lucide-react';
+import { ArrowUpRight, BookOpen } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
 import { formatDateLong, readingDNA } from '../lib/books.js';
 import * as api from '../services/api.js';
@@ -92,7 +92,7 @@ export default function ShelfPage() {
 
   const [prefForm, setPrefForm] = useState({
     language: preferences.language || 'English',
-    format: preferences.format || 'Paperback',
+    format: preferences.format || 'Ebook',
     pace: preferences.pace || 'Unhurried',
     goalTarget: String(goalTarget),
     preferredTopics: preferenceListText(
@@ -371,9 +371,9 @@ export default function ShelfPage() {
             <div>
               <label className={LABEL_CLASS}>Format</label>
               <select value={prefForm.format} onChange={(e) => setPrefForm({ ...prefForm, format: e.target.value })} className={INPUT_CLASS}>
+                <option>Ebook</option>
                 <option>Paperback</option>
                 <option>Hardcover</option>
-                <option>Ebook</option>
                 <option>Audio book</option>
               </select>
             </div>
@@ -461,13 +461,13 @@ export default function ShelfPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-9">
           <div className="lg:col-span-4 space-y-5">
             <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-7 space-y-6">
-              <h3 className="font-serif text-[20px] font-semibold">Your reading DNA</h3>
+              <h3 className="font-serif text-[20px] font-semibold">Your reading interests</h3>
               <div>
                 <div className="eyebrow text-[10px] text-[#2F4A3C] mb-2.5">Favorite genres</div>
                 <div className="flex flex-wrap gap-1.5">
                   {dna.genres.length > 0 ? dna.genres.map((g) => (
                     <span key={g} className="px-3 py-1 rounded-[3px] bg-[#EDE5D6] border border-[#DBD1BF] text-[12px] font-medium">{g}</span>
-                  )) : <span className="reading-text text-[15px] text-[#8A8072]">Track a book below to build your DNA.</span>}
+                  )) : <span className="reading-text text-[15px] text-[#8A8072]">Track a book below to see your reading interests.</span>}
                 </div>
               </div>
               <div>

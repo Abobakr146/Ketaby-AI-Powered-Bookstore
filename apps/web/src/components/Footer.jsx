@@ -15,10 +15,10 @@ export default function Footer() {
               Ketaby
             </div>
             <div className="font-serif text-[18px] text-[#D8BD8A]">
-              Open research, thoughtfully curated.
+              Open research, carefully hand-picked.
             </div>
             <p className="text-[13.5px] text-[#F5F0E6]/60 max-w-[260px] leading-relaxed">
-              An independent catalogue of open-access technical books in
+              An independent catalog of open-access technical books in
               manufacturing, AI, energy and sustainability.
             </p>
           </div>
@@ -38,7 +38,7 @@ export default function Footer() {
                     onClick={() => scrollToHomeSection('shelves')}
                     className={linkClass}
                   >
-                    Curated shelves
+                    Hand-picked shelves
                   </button>
                 </li>
                 <li>
@@ -47,7 +47,7 @@ export default function Footer() {
                     onClick={() => navigateTo('concierge')}
                     className={linkClass}
                   >
-                    Your AI concierge
+                    Book Finder
                   </button>
                 </li>
               </ul>
@@ -82,8 +82,8 @@ export default function Footer() {
               <div className="eyebrow text-[#D8BD8A]">Good to know</div>
               <ul className="space-y-2.5">
                 <li>
-                  <button type="button" onClick={() => navigateTo('bag')} className={linkClass}>
-                    Delivery &amp; returns
+                  <button type="button" onClick={() => navigateTo('library')} className={linkClass}>
+                    Your library
                   </button>
                 </li>
                 <li>
@@ -102,7 +102,7 @@ export default function Footer() {
         </div>
 
         <div className="pt-6 border-t border-[#F5F0E6]/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12px] text-[#F5F0E6]/50">
-          <div>© 2026 Ketaby. Open access, curated by subject.</div>
+          <div>© 2026 Ketaby. Open access, sorted by subject.</div>
           <div>Made for curious minds.</div>
         </div>
       </div>

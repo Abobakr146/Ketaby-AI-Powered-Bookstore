@@ -1,7 +1,22 @@
-"""Small shared helpers for custom Django admin actions."""
+"""Small shared helpers for custom Django admin actions and audit logs."""
 
-from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.contenttypes.models import ContentType
+
+
+def log_model_action(request, obj, action_flag, message=""):
+    """Record one LogEntry for create/change/delete of a single object."""
+    user = getattr(request, "user", None)
+    if user is None or not getattr(user, "is_authenticated", False):
+        return None
+    return LogEntry.objects.log_action(
+        user_id=user.pk,
+        content_type_id=ContentType.objects.get_for_model(obj.__class__).pk,
+        object_id=str(obj.pk),
+        object_repr=str(obj)[:200],
+        action_flag=action_flag,
+        change_message=message,
+    )
 
 
 def log_bulk_action(request, model, queryset, action_label, details=""):

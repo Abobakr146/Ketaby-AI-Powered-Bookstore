@@ -216,9 +216,11 @@ class CreateOrder(graphene.Mutation):
         email = graphene.String(required=True)
         first_name = graphene.String(required=True)
         last_name = graphene.String(required=True)
-        street = graphene.String(required=True)
-        city = graphene.String(required=True)
-        postal_code = graphene.String(required=True)
+        # Ebooks need no shipping address; keep the fields optional for any
+        # legacy physical orders and older clients.
+        street = graphene.String(default_value="")
+        city = graphene.String(default_value="")
+        postal_code = graphene.String(default_value="")
         state = graphene.String(default_value="")
         country = graphene.String(default_value="United States")
         phone = graphene.String(default_value="")
@@ -229,31 +231,39 @@ class CreateOrder(graphene.Mutation):
     @staticmethod
     @transaction.atomic
     def mutate(
-        root, info, email, first_name, last_name, street, city, postal_code,
-        state="", country="United States", phone="", payment_method="card",
-        promo_code="", items=None,
+        root, info, email, first_name, last_name, street="", city="",
+        postal_code="", state="", country="United States", phone="",
+        payment_method="card", promo_code="", items=None,
     ):
         if not items:
             raise GraphQLError("Your bag is empty.")
-        # Aggregate requested quantities per book. The storefront bag holds one
-        # line per book, but stay correct if a book appears more than once.
-        subtotal = Decimal("0")
-        prepared = []
+        # Aggregate requested quantities per book. Ebooks are personal
+        # licences (one per book); physical formats keep quantity + stock rules.
         requested = {}  # book_id -> {"book": Book, "qty": int}
         for item in items:
             book = Book.objects.filter(id=item["book_id"]).first()
             if book is None:
                 raise GraphQLError(f"Book {item['book_id']} was not found.")
             quantity = max(1, int(item["quantity"]))
-            unit_price = book.price if book.price is not None else Decimal("0")
-            subtotal += unit_price * quantity
-            prepared.append((book, quantity, unit_price))
             entry = requested.setdefault(book.id, {"book": book, "qty": 0})
-            entry["qty"] += quantity
+            if book.is_ebook:
+                entry["qty"] = 1
+            else:
+                entry["qty"] += quantity
 
-        # Reader-enabled books require an account so the purchase entitlement
-        # has an owner. Physical-only orders keep working for guests. Checked
-        # server-side because the checkout UI guard is only advisory.
+        subtotal = Decimal("0")
+        prepared = []
+        for entry in requested.values():
+            book = entry["book"]
+            qty = entry["qty"]
+            unit_price = book.price if book.price is not None else Decimal("0")
+            subtotal += unit_price * qty
+            prepared.append((book, qty, unit_price))
+
+        # Digital purchases require an account so the purchase entitlement has
+        # an owner and the ebook appears in their library. Legacy physical-only
+        # orders keep working for guests. Checked server-side because the
+        # checkout UI guard is only advisory.
         context_user = getattr(info.context, "user", None)
         signed_in_user = (
             context_user
@@ -262,16 +272,21 @@ class CreateOrder(graphene.Mutation):
             and getattr(context_user, "is_active", False)
             else None
         )
-        if signed_in_user is None and books_with_reader_assets(
-            {entry["book"].id for entry in requested.values()}
+        has_ebook = any(entry["book"].is_ebook for entry in requested.values())
+        if signed_in_user is None and (
+            has_ebook
+            or books_with_reader_assets(
+                {entry["book"].id for entry in requested.values()}
+            )
         ):
             raise GraphQLError("Sign in to purchase digital books.")
 
-        # Friendly stock pre-check so the customer sees a useful message. The
-        # authoritative reservation is the conditional decrement below (after the
-        # order rows are written), so this only shapes the error text.
+        # Ebooks are unlimited digital files: no stock check/reservation.
+        # Legacy physical books keep their stock pre-check and atomic decrement.
         for entry in requested.values():
             book = entry["book"]
+            if book.is_ebook:
+                continue
             if book.stock < entry["qty"]:
                 raise GraphQLError(
                     f"Only {book.stock} left of '{book.title}'."
@@ -291,10 +306,10 @@ class CreateOrder(graphene.Mutation):
             email=email,
             first_name=first_name,
             last_name=last_name,
-            street=street,
-            city=city,
+            street=street or "",
+            city=city or "",
             state=state or "",
-            postal_code=postal_code,
+            postal_code=postal_code or "",
             country=country or "United States",
             phone=phone or "",
             payment_method=payment_method or "card",
@@ -309,11 +324,14 @@ class CreateOrder(graphene.Mutation):
                 for book, qty, unit_price in prepared
             ]
         )
-        # Reserve stock atomically. The conditional filter only decrements when
-        # enough stock remains; a zero rowcount means a concurrent checkout took
-        # it first, so roll the whole transaction back.
+        # Reserve stock atomically for physical formats only. The conditional
+        # filter only decrements when enough stock remains; a zero rowcount
+        # means a concurrent checkout took it first, so roll the whole
+        # transaction back.
         for entry in requested.values():
             book = entry["book"]
+            if book.is_ebook:
+                continue
             updated = Book.objects.filter(
                 id=book.id, stock__gte=entry["qty"]
             ).update(stock=F("stock") - entry["qty"])
@@ -323,8 +341,8 @@ class CreateOrder(graphene.Mutation):
                     if book.stock > 0
                     else f"'{book.title}' is out of stock."
                 )
-        # Same transaction as the order + stock reservation: reader-enabled
-        # signed-in orders receive active purchase entitlements immediately.
+        # Same transaction as the order: signed-in digital orders receive
+        # active purchase entitlements immediately so they appear in My library.
         grant_for_order(order)
         return CreateOrder(order=order)
 

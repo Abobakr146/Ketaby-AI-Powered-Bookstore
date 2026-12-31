@@ -1,6 +1,7 @@
 """Tests for reader entitlements, tickets, GraphQL, and range delivery."""
 
 import hashlib
+import io
 import json
 from datetime import timedelta
 from decimal import Decimal
@@ -43,12 +44,15 @@ def make_user(username="reader", **kwargs):
     )
 
 
-def make_book(title="Test Book", *, stock=10, status="published", price="20.00"):
+def make_book(
+    title="Test Book", *, stock=10, status="published", price="20.00", format="paperback"
+):
     return Book.objects.create(
         title=title,
         stock=stock,
         status=status,
         price=Decimal(price),
+        format=format,
     )
 
 
@@ -279,6 +283,130 @@ class EntitlementLifecycleTests(TestCase):
             entitlement=entitlement, asset=self.asset, book=self.book
         )
         self.assertIsNone(can_read_asset(self.user, self.asset))
+
+
+class EbookPurchaseLibraryTests(TestCase):
+    """Ebooks are the primary purchase: signed-in orders always reach the library."""
+
+    def setUp(self):
+        self.user = make_user()
+        self.book = make_book(
+            "Ebook without file", stock=0, price="150.00", format="ebook"
+        )
+
+    def _create_order(self, *, quantity=1, user=None, email="buyer@example.com"):
+        return run_graphql(
+            CREATE_ORDER,
+            {
+                "email": email,
+                "items": [{"bookId": str(self.book.id), "quantity": quantity}],
+            },
+            user=user,
+        )
+
+    def test_guest_cannot_buy_ebook_even_without_asset(self):
+        result = self._create_order(quantity=1)
+        self.assertIsNotNone(result.errors)
+        self.assertIn("Sign in to purchase digital books", result.errors[0].message)
+        self.assertEqual(Order.objects.count(), 0)
+        self.assertEqual(Entitlement.objects.count(), 0)
+
+    def test_ebook_purchase_ignores_stock_and_quantity_and_creates_entitlement(self):
+        result = self._create_order(quantity=5, user=self.user)
+        self.assertIsNone(result.errors, result.errors)
+        order = Order.objects.get()
+        item = order.items.get()
+        self.assertEqual(item.quantity, 1)  # one personal licence per book
+        self.book.refresh_from_db()
+        self.assertEqual(self.book.stock, 0)  # ebooks are not stock-limited
+
+        entitlement = Entitlement.objects.get(order_item=item)
+        self.assertEqual(entitlement.user, self.user)
+        self.assertEqual(entitlement.status, Entitlement.Status.ACTIVE)
+        self.assertIsNotNone(entitlement.granted_at)
+        self.assertFalse(entitlement.assets.exists())
+
+        library = run_graphql(
+            """
+            query {
+              myLibrary {
+                assetId
+                book { id title }
+                progress { page progressBps }
+              }
+            }
+            """,
+            user=self.user,
+        )
+        self.assertIsNone(library.errors, library.errors)
+        entries = library.data["myLibrary"]
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["book"]["id"], str(self.book.id))
+        self.assertIsNone(entries[0]["assetId"])
+        self.assertIsNone(entries[0]["progress"])
+
+        access = run_graphql(
+            "query ($id: UUID!) { book(id: $id) { readerAccess { owned canRead hasPdf } } }",
+            {"id": str(self.book.id)},
+            user=self.user,
+        )
+        self.assertIsNone(access.errors, access.errors)
+        self.assertEqual(
+            access.data["book"]["readerAccess"],
+            {"owned": True, "canRead": False, "hasPdf": False},
+        )
+
+    def test_registering_asset_later_links_existing_purchase_and_unlocks_reader(self):
+        self._create_order(user=self.user)
+        pdf_bytes = b"%PDF-1.7\n" + b"x" * 128
+        client = SimpleNamespace(
+            bucket_name="test-bucket",
+            open_download=lambda *args, **kwargs: io.BytesIO(pdf_bytes),
+        )
+        from apps.catalog.services.assets import register_pdf_asset
+
+        asset, created = register_pdf_asset(self.book, "late/ebook.pdf", client)
+        self.assertTrue(created)
+        entitlement = Entitlement.objects.get()
+        self.assertTrue(
+            EntitlementAsset.objects.filter(
+                entitlement=entitlement, asset=asset, book=self.book
+            ).exists()
+        )
+        self.assertEqual(can_read_asset(self.user, asset), entitlement)
+
+        library = run_graphql(
+            "query { myLibrary { assetId book { id } } }", user=self.user
+        )
+        self.assertEqual(library.data["myLibrary"][0]["assetId"], str(asset.id))
+        session = run_graphql(
+            READER_SESSION, {"bookId": str(self.book.id)}, user=self.user
+        )
+        self.assertIsNone(session.errors, session.errors)
+        self.assertEqual(session.data["readerSession"]["asset"]["id"], str(asset.id))
+
+    def test_cancelling_ebook_order_revokes_library_access(self):
+        self._create_order(user=self.user)
+        order = Order.objects.get()
+        transition_order(order, Order.Status.CANCELLED)
+        entitlement = Entitlement.objects.get()
+        self.assertEqual(entitlement.status, Entitlement.Status.REVOKED)
+        library = run_graphql("query { myLibrary { book { id } } }", user=self.user)
+        self.assertEqual(library.data["myLibrary"], [])
+        self.book.refresh_from_db()
+        self.assertEqual(self.book.stock, 0)  # ebooks never reserved/restored stock
+
+    def test_ebook_order_with_existing_asset_grants_read_access(self):
+        asset = make_asset(self.book)
+        # Clear the asset-backed requirement: make the book an ebook with an
+        # existing PDF and verify the purchase links it directly.
+        self.book.stock = 0
+        self.book.save(update_fields=["stock"])
+        result = self._create_order(user=self.user)
+        self.assertIsNone(result.errors, result.errors)
+        self.assertEqual(can_read_asset(self.user, asset), Entitlement.objects.get())
+        self.book.refresh_from_db()
+        self.assertEqual(self.book.stock, 0)
 
 
 class ReaderGraphQLTests(TestCase):

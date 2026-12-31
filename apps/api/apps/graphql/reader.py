@@ -257,7 +257,8 @@ class DeleteBookmark(graphene.Mutation):
 
 class ReaderLibraryEntryType(graphene.ObjectType):
     book = graphene.Field(BookType, required=True)
-    asset_id = graphene.UUID(required=True)
+    # Null when the ebook is owned but its PDF asset has not been registered yet.
+    asset_id = graphene.UUID()
     progress = graphene.Field(ReaderProgressType)
 
 

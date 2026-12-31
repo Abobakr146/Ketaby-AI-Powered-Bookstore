@@ -17,7 +17,11 @@ export default defineConfig({
     proxy: {
       '/graphql': { target: 'http://127.0.0.1:8000', changeOrigin: false },
       '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      // React admin SPA (run apps/admin on :5175 for live admin development;
+      // the built bundle is served by Django at /admin/).
       '/admin': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      // Legacy Django admin fallback.
+      '/django-admin': { target: 'http://127.0.0.1:8000', changeOrigin: false },
       '/media': { target: 'http://127.0.0.1:8000', changeOrigin: false },
       '/static': { target: 'http://127.0.0.1:8000', changeOrigin: false },
     },

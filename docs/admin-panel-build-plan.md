@@ -1,5 +1,7 @@
 # Admin Panel Build Plan — Enhancing Django Admin
 
+> **UI update:** The admin UI has been rebuilt in React at `/admin/` (`apps/admin`) backed by `/api/admin/`; see `docs/admin-react-rebuild-plan.md`. Django admin remains at `/django-admin/` as a transitional fallback (`REACT_ADMIN_ENABLED=0` restores the old routing). The rules, permissions, and invariants in this document remain the server-side source of truth.
+
 **Decision:** Enhance the existing Django admin at `/admin/` (no new React admin app, no third-party admin skins).
 **Phase 1 scope:** Core operations — dashboard KPIs, catalog + stock/price editing, order status/fulfillment, review moderation.
 **Status:** Phase 1 implemented (steps 1–6). `python manage.py test` passes (97 tests).

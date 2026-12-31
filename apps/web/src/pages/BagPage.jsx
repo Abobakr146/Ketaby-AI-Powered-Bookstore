@@ -24,6 +24,7 @@ export default function BagPage() {
   const [isGiftOrder, setIsGiftOrder] = useState(false);
 
   const visibleItems = bag.filter((item) => booksById[item.id]);
+  const hasPhysicalItems = visibleItems.some((item) => !booksById[item.id]?.isEbook);
 
   return (
     <section className="max-w-[1220px] mx-auto px-5 sm:px-8 py-12 md:py-16 space-y-9">
@@ -33,8 +34,7 @@ export default function BagPage() {
           Your next chapter, in the bag.
         </h1>
         <p className="reading-text text-[17px] text-[#5A5347] mt-2">
-          {totals.count} {totals.count === 1 ? 'book' : 'books'}. A little something to look
-          forward to.
+          {totals.count} {totals.count === 1 ? 'ebook' : 'ebooks'}, ready for your library.
         </p>
       </div>
 
@@ -43,7 +43,7 @@ export default function BagPage() {
           <BookOpen className="w-9 h-9 mx-auto text-[#2F4A3C] stroke-[1.4]" />
           <h2 className="font-serif text-[26px] font-semibold">Your bag is empty</h2>
           <p className="reading-text text-[16px] text-[#5A5347]">
-            Explore our curated shelves to find your next read.
+            Explore our hand-picked shelves to find your next read.
           </p>
           <button
             type="button"
@@ -56,11 +56,22 @@ export default function BagPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-9 items-start">
           <div className="lg:col-span-8 space-y-5">
-            {totals.subtotal >= FREE_DELIVERY_THRESHOLD && (
+            {hasPhysicalItems && totals.subtotal >= FREE_DELIVERY_THRESHOLD && (
               <div className="bg-[#D5DED2] rounded-[4px] p-5 border border-[#2F4A3C]/15 border-l-2 border-l-[#2F4A3C]">
                 <div className="font-serif text-[17px] font-semibold">A good read. Free delivery.</div>
                 <div className="text-[13px] text-[#3D372E] mt-0.5">
                   Your order qualifies for free standard shipping.
+                </div>
+              </div>
+            )}
+
+            {!hasPhysicalItems && (
+              <div className="bg-[#D5DED2] rounded-[4px] p-5 border border-[#2F4A3C]/15 border-l-2 border-l-[#2F4A3C]">
+                <div className="font-serif text-[17px] font-semibold">
+                  Instant access in your library.
+                </div>
+                <div className="text-[13px] text-[#3D372E] mt-0.5">
+                  Every ebook you buy is saved to your Ketaby library, ready to read in the browser.
                 </div>
               </div>
             )}
@@ -70,6 +81,7 @@ export default function BagPage() {
                 const book = booksById[item.id];
                 const stock = stockState(book);
                 const atMax = stock.known && item.qty >= book.stock;
+                const isEbook = Boolean(book.isEbook);
                 return (
                   <div
                     key={book.id}
@@ -98,7 +110,11 @@ export default function BagPage() {
                         <div className="text-[12.5px] text-[#8A8072]">
                           {book.author} · {book.format} · {book.language}
                         </div>
-                        {stock.known ? (
+                        {isEbook ? (
+                          <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#2F4A3C]">
+                            Ebook · Instant access in your library
+                          </div>
+                        ) : stock.known ? (
                           <div
                             className={`text-[11px] font-semibold uppercase tracking-[0.08em] ${
                               stock.tone === 'out'
@@ -116,26 +132,30 @@ export default function BagPage() {
                           </div>
                         )}
                         <div className="flex items-center gap-4 pt-1.5">
-                          <div className="inline-flex items-center border border-[#26231D]/15 rounded-[3px] px-1.5 py-0.5 text-[13px] bg-[#F5F0E6]">
-                            <button
-                              type="button"
-                              onClick={() => updateBagQty(book.id, -1)}
-                              className="p-1.5 cursor-pointer hover:text-[#2F4A3C]"
-                            >
-                              <Minus className="w-3 h-3" />
-                            </button>
-                            <span className="w-6 text-center font-semibold">{item.qty}</span>
-                            <button
-                              type="button"
-                              onClick={() => updateBagQty(book.id, 1)}
-                              disabled={atMax}
-                              className={`p-1.5 ${
-                                atMax ? 'text-[#DBD1BF] cursor-not-allowed' : 'cursor-pointer hover:text-[#2F4A3C]'
-                              }`}
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
-                          </div>
+                          {isEbook ? (
+                            <span className="text-[12px] text-[#5A5347]">1 personal licence</span>
+                          ) : (
+                            <div className="inline-flex items-center border border-[#26231D]/15 rounded-[3px] px-1.5 py-0.5 text-[13px] bg-[#F5F0E6]">
+                              <button
+                                type="button"
+                                onClick={() => updateBagQty(book.id, -1)}
+                                className="p-1.5 cursor-pointer hover:text-[#2F4A3C]"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <span className="w-6 text-center font-semibold">{item.qty}</span>
+                              <button
+                                type="button"
+                                onClick={() => updateBagQty(book.id, 1)}
+                                disabled={atMax}
+                                className={`p-1.5 ${
+                                  atMax ? 'text-[#DBD1BF] cursor-not-allowed' : 'cursor-pointer hover:text-[#2F4A3C]'
+                                }`}
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+                          )}
                           <button
                             type="button"
                             onClick={(e) => {
@@ -173,30 +193,38 @@ export default function BagPage() {
               <span>Keep exploring the shelves</span>
             </button>
 
-            <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="font-serif text-[17px] font-semibold">A book is a lovely way to say something.</div>
-              <label className="inline-flex items-center gap-2 text-[12.5px] text-[#5A5347] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isGiftOrder}
-                  onChange={(e) => setIsGiftOrder(e.target.checked)}
-                  className="accent-[#2F4A3C]"
-                />
-                <span>This order is a gift · Add a note at checkout</span>
-              </label>
-            </div>
+            {hasPhysicalItems && (
+              <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="font-serif text-[17px] font-semibold">A book is a lovely way to say something.</div>
+                <label className="inline-flex items-center gap-2 text-[12.5px] text-[#5A5347] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isGiftOrder}
+                    onChange={(e) => setIsGiftOrder(e.target.checked)}
+                    className="accent-[#2F4A3C]"
+                  />
+                  <span>This order is a gift · Add a note at checkout</span>
+                </label>
+              </div>
+            )}
           </div>
 
           <div className="lg:col-span-4 bg-[#EDE5D6] rounded-[6px] p-7 space-y-5 border border-[#DBD1BF]">
             <h2 className="font-serif text-[23px] font-semibold">The happy total.</h2>
             <div className="space-y-2.5 text-[14px]">
               <div className="flex justify-between">
-                <span className="text-[#5A5347]">Subtotal ({totals.count} books)</span>
+                <span className="text-[#5A5347]">
+                  Subtotal ({totals.count} {totals.count === 1 ? 'ebook' : 'ebooks'})
+                </span>
                 <span className="font-semibold">{formatPrice(totals.subtotal)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#5A5347]">Standard delivery</span>
-                <span className="font-semibold text-[#3F6650]">Free</span>
+                <span className="text-[#5A5347]">
+                  {hasPhysicalItems ? 'Standard delivery' : 'Digital delivery'}
+                </span>
+                <span className="font-semibold text-[#3F6650]">
+                  {hasPhysicalItems ? 'Free' : 'Instant'}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#5A5347]">Estimated tax</span>
@@ -268,8 +296,8 @@ export default function BagPage() {
             </button>
 
             <div className="text-[11px] text-center text-[#8A8072] space-y-1">
-              <div>Secure checkout · Easy returns</div>
-              <div>Every order supports independent discovery</div>
+              <div>Secure checkout · Saved to your library</div>
+              <div>Every purchase supports independent discovery</div>
             </div>
           </div>
         </div>

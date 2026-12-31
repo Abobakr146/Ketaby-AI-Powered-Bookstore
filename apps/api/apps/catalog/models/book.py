@@ -85,7 +85,7 @@ class Book(UUIDModel, TimestampedModel):
     format = models.CharField(
         max_length=20,
         choices=BookFormat.choices,
-        default=BookFormat.PAPERBACK,
+        default=BookFormat.EBOOK,
     )
     # Units available for purchase. Enforced at add-to-bag and checkout, and
     # decremented when an order is placed (restored if the payment is later
@@ -95,6 +95,10 @@ class Book(UUIDModel, TimestampedModel):
         validators=[MinValueValidator(0)],
         help_text="Units available for purchase; 0 means out of stock.",
     )
+
+    @property
+    def is_ebook(self):
+        return self.format == BookFormat.EBOOK
 
     def save(self, *args, **kwargs):
         if not self.slug:

@@ -53,7 +53,7 @@ const INITIAL_MESSAGES = [
     id: 'm1',
     role: 'assistant',
     text:
-      "I curate open-access engineering and manufacturing research. Tell me a field, method, or problem — thermal modelling, additive manufacturing, AI in production, circular economy — and I'll shortlist the closest titles.",
+      "I'm Book Finder. I pick open-access engineering and manufacturing books. Tell me a field, method, or problem — thermal modelling, additive manufacturing, AI in production, circular economy — and I'll find the closest books.",
     books: [],
   },
 ];
@@ -356,8 +356,23 @@ export function StoreProvider({ children }) {
       return next.length === prev.length ? prev : next;
     });
     setBag((prev) => {
-      const next = prev.filter((item) => booksById[item.id]);
-      return next.length === prev.length ? prev : next;
+      let changed = false;
+      const next = [];
+      for (const item of prev) {
+        const book = booksById[item.id];
+        if (!book) {
+          changed = true;
+          continue;
+        }
+        // Ebooks are one personal licence per book.
+        if (book.isEbook && item.qty !== 1) {
+          next.push({ ...item, qty: 1 });
+          changed = true;
+          continue;
+        }
+        next.push(item);
+      }
+      return changed ? next : prev;
     });
   }, [books, booksById]);
 
@@ -569,6 +584,16 @@ export function StoreProvider({ children }) {
   const addToBag = useCallback(
     (id, qty = 1) => {
       const book = booksById[id];
+      // Ebooks are digital licences: one per book, never stock-limited.
+      if (book?.isEbook) {
+        if (bagRef.current.some((i) => i.id === id)) {
+          showToast('This ebook is already in your bag');
+          return;
+        }
+        commitLocalBag((prev) => [...prev, { id, qty: 1 }]);
+        showToast('Ebook added to your bag');
+        return;
+      }
       const maxStock = book && typeof book.stock === 'number' ? book.stock : null;
       const existing = bagRef.current.find((i) => i.id === id);
       const currentQty = existing ? existing.qty : 0;
@@ -597,6 +622,7 @@ export function StoreProvider({ children }) {
   const updateBagQty = useCallback(
     (id, delta) => {
       const book = booksById[id];
+      if (book?.isEbook) return;
       const maxStock = book && typeof book.stock === 'number' ? book.stock : null;
       if (!bagRef.current.some((i) => i.id === id)) return;
       commitLocalBag((prev) =>
@@ -775,32 +801,55 @@ export function StoreProvider({ children }) {
   }, [refreshBooks]);
 
   // --- Concierge ------------------------------------------------------------------
+  // Book Finder tries semantic search first (pgvector chunk embeddings via the
+  // API) and falls back to the local keyword recommender if it is unavailable.
   const sendConciergeMessage = useCallback(
-    (textOverride = null) => {
+    async (textOverride = null) => {
       const trimmed = (textOverride !== null ? textOverride : chatInput).trim();
       if (!trimmed) return;
-      const { reply, books: recommendations, matchedTerm } = recommendBooks(books, trimmed);
       setMessages((prev) => [
         ...prev,
         { id: `u-${Date.now()}`, role: 'user', text: trimmed },
       ]);
       if (textOverride === null) setChatInput('');
       setIsTyping(true);
-      setTimeout(() => {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a-${Date.now() + 1}`,
-            role: 'assistant',
-            text: reply,
-            books: recommendations,
-            matchedTerm,
-          },
-        ]);
-        setIsTyping(false);
-      }, 350);
+
+      let reply = '';
+      let recommendations = [];
+      let matchedTerm = '';
+      try {
+        const apiBooks = await api.semanticSearchBooks(trimmed, 3);
+        recommendations = (apiBooks || [])
+          .map((item) => booksById[item.id] || normalizeBook(item))
+          .filter(Boolean)
+          .slice(0, 3);
+        if (recommendations.length > 0) {
+          reply = 'Here are the closest open-access books for your question:';
+        }
+      } catch {
+        // Fall through to the local keyword recommender below.
+      }
+
+      if (recommendations.length === 0) {
+        const fallback = recommendBooks(books, trimmed, 3);
+        reply = fallback.reply;
+        recommendations = fallback.books;
+        matchedTerm = fallback.matchedTerm;
+      }
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now() + 1}`,
+          role: 'assistant',
+          text: reply,
+          books: recommendations,
+          matchedTerm,
+        },
+      ]);
+      setIsTyping(false);
     },
-    [chatInput, books]
+    [chatInput, books, booksById]
   );
 
   const value = {

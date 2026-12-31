@@ -91,7 +91,7 @@ export function isUuid(value) {
 }
 
 export function formatLabel(value) {
-  if (!value) return 'Paperback';
+  if (!value) return 'Ebook';
   return FORMAT_LABELS[String(value).toLowerCase()] || String(value);
 }
 
@@ -335,6 +335,8 @@ export function normalizeBook(apiBook) {
   const palette = paletteFor(apiBook.id || apiBook.title);
   const authorWithBio = (apiBook.author || []).find((a) => a.about);
 
+  const rawFormat = String(apiBook.format || 'ebook').toLowerCase();
+
   return {
     id: apiBook.id,
     slug: apiBook.slug || '',
@@ -344,11 +346,12 @@ export function normalizeBook(apiBook) {
     authors,
     price: apiBook.price === null || apiBook.price === undefined ? null : Number(apiBook.price),
     stock: typeof apiBook.stock === 'number' ? apiBook.stock : null,
+    isEbook: rawFormat === 'ebook',
     category: (meta.shelf_label || genre).toUpperCase(),
     genre,
     subjects,
     language: (apiBook.language && apiBook.language.name) || 'English',
-    format: formatLabel(apiBook.format),
+    format: formatLabel(rawFormat),
     pages: apiBook.pageCount || null,
     rating: apiBook.averageRating ?? null,
     reviewCount: apiBook.totalReviews ?? 0,
@@ -372,6 +375,7 @@ export function normalizeBook(apiBook) {
     // PDFs are opened only through the protected reader — never via a public
     // download URL stored in metadata.
     readerAccess: {
+      owned: Boolean(apiBook.readerAccess?.owned),
       canRead: Boolean(apiBook.readerAccess?.canRead),
       canDownload: Boolean(apiBook.readerAccess?.canDownload),
       hasPdf: Boolean(apiBook.readerAccess?.hasPdf),

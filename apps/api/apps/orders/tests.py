@@ -56,12 +56,13 @@ BASE_VARIABLES = {
 }
 
 
-def make_book(stock, price="100.00", title="Test Book"):
+def make_book(stock, price="100.00", title="Test Book", format="paperback"):
     return Book.objects.create(
         title=title,
         stock=stock,
         price=Decimal(price),
         status="published",
+        format=format,
     )
 
 
@@ -151,6 +152,56 @@ class CreateOrderStockTests(TestCase):
         result = run_create_order([{"bookId": str(uuid.uuid4()), "quantity": 1}])
         self.assertIsNotNone(result.errors)
         self.assertEqual(Order.objects.count(), 0)
+
+
+class CreateOrderEbookTests(TestCase):
+    def setUp(self):
+        self.user = make_user()
+        self.book = make_book(stock=0, price="100.00", format="ebook")
+
+    def test_ebook_order_requires_sign_in(self):
+        result = run_create_order([{"bookId": str(self.book.id), "quantity": 1}])
+        self.assertIsNotNone(result.errors)
+        self.assertIn("Sign in to purchase digital books", result.errors[0].message)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_signed_in_ebook_order_ignores_stock_and_caps_quantity(self):
+        result = schema.execute(
+            MUTATION,
+            variables=dict(
+                BASE_VARIABLES,
+                items=[{"bookId": str(self.book.id), "quantity": 4}],
+            ),
+            context=SimpleNamespace(user=self.user),
+        )
+        self.assertIsNone(result.errors, result.errors)
+        order = result.data["createOrder"]["order"]
+        self.assertEqual(Decimal(order["subtotal"]), Decimal("100.00"))
+        self.assertEqual(OrderItem.objects.get().quantity, 1)
+        self.book.refresh_from_db()
+        self.assertEqual(self.book.stock, 0)
+
+    def test_signed_in_ebook_order_succeeds_without_address(self):
+        mutation = """
+        mutation ($items: [OrderItemInput!]!) {
+          createOrder(
+            email: "reader@example.com", firstName: "Ada", lastName: "Lovelace",
+            items: $items
+          ) {
+            order { id itemCount }
+          }
+        }
+        """
+        result = schema.execute(
+            mutation,
+            variables={"items": [{"bookId": str(self.book.id), "quantity": 1}]},
+            context=SimpleNamespace(user=self.user),
+        )
+        self.assertIsNone(result.errors, result.errors)
+        order = Order.objects.get()
+        self.assertEqual(order.street, "")
+        self.assertEqual(order.city, "")
+        self.assertEqual(order.postal_code, "")
 
 
 class CreateOrderPromoTests(TestCase):

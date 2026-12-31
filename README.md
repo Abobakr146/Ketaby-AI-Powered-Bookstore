@@ -213,26 +213,33 @@ Or from the repo root: `npm run dev:web` / `npm run build:web` / `npm run dev:ap
   mention counts. Selecting a chip filters the review list to the reviews that
   support that theme. See [AI review summaries](#ai-review-summaries).
 - **Bag/wishlist:** guest state persisted in `localStorage`.
-- **Checkout (real):** `createOrder` mutation records the order (items,
-  prices, FOLIO10 promo, 8% tax) server-side for API books; any local-only
-  items are labelled as such. Card inputs are display-only and are never
+- **Checkout (real):** Ketaby is ebook-first: books default to the `ebook`
+  format, each purchase is one personal licence requiring sign-in, and no
+  shipping address or stock cap applies. `createOrder` records the order
+  (items, prices, FOLIO10 promo, 8% tax) and immediately grants an active
+  library entitlement so the ebook appears in **My library**; a PDF asset
+  registered later is linked to that purchase automatically. Legacy physical
+  formats keep their stock rules. Card inputs are display-only and are never
   sent to/stored by the server.
-- **Concierge:** keyword scoring over the loaded catalogue
-  (`src/services/recommend.js`, generalizing the original hard-coded
-  demo branches). The pgvector semantic-search service in
-  `services/semantic-search/` is the planned upgrade and is not yet wired
-  into the API.
+- **Book Finder & Discover search:** semantic search over the pgvector
+  book-chunk embeddings (`services/semantic-search/`, top-15 chunk average,
+  cosine similarity, 0.30 similarity threshold), exposed through the GraphQL
+  `semanticSearch` query and wired into the Discover search box and Book Finder.
+  Arabic queries are translated to English before embedding. If the ML
+  dependencies or vector database are unavailable, the UI falls back to keyword
+  scoring (`src/services/recommend.js` / local catalog haystack).
 - **Recommendations:** signed-in readers get a **Recommended for you** shelf on
-  the home page and a "Why it's recommended" explanation on book pages from
-  the recommendation engine (`recommendation_system/`, imported from
-  `recommendation-system`). The Django bridge uses the local catalog and reader
-  history (preferences, shelf, ratings/reviews, orders, cart, reading progress),
-  so no external analytics database is required.
-- **Personalized previews:** book pages can show an AI-written paragraph tying a
-  title to the reader's interests/history (`ai_features/personalized_preview/`,
+  the home page from the recommendation engine (`recommendation_system/`,
+  imported from `recommendation-system`), with structured reasons / a "Why it's
+  recommended" explanation on book pages. The Django bridge uses the local
+  catalog and reader history (preferences, shelf, ratings/reviews, orders,
+  cart, reading progress) instead of the OLAP `features` views, so no external
+  analytics database is required.
+- **Personalized previews:** each book page can show an AI-written paragraph
+  tying the title to the reader's interests/history (`ai_features/personalized_preview/`,
   imported from `personalized-preview`). It needs an OpenAI-compatible LLM
-  (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`); without one the preview is
-  hidden and the deterministic "why recommended" reasons still work.
+  (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`); when unconfigured the UI hides
+  the preview and the deterministic "why recommended" reasons still work.
 
 Shelf data is real: reading-list status/rating/finished-date per book
 (`UserBook`), stats and reading DNA derived from it, latest note = the
@@ -241,14 +248,47 @@ favorite subjects, favorite authors, and reading goals used for
 recommendations/previews).
 The journal section/modal reads `JournalArticle` rows (seeded Issue 01;
 bundled text only as an offline fallback).
-Still not wired: password reset (no mail credentials — the UI says so),
+Still not wired: password reset (no mail credentials — the UI says so) and
 server-side cart sync (the bag is a persisted guest cart; checkout posts a
-real order), and the pgvector semantic-search concierge upgrade.
+real order).
+
+## Semantic search
+
+The pgvector service lives in `services/semantic-search/` (also mirrored as
+`ai_features/semantic_search/` for the AI features layer). The Django API
+bridges it to the published catalog through
+`apps/api/apps/catalog/services/semantic_search.py` and exposes:
+
+```graphql
+query {
+  semanticSearch(query: "thermal behavior in machine tools", limit: 10) {
+    id title
+  }
+}
+```
+
+Hits come from Supabase `vector_schema.book_vectors` / `public.books` and are
+mapped to Django catalog books by `meta_data.source_id` (title fallback).
+Install the service dependencies and make sure the vector database is
+configured:
+
+```bash
+pip install -r services/semantic-search/requirements.txt
+# .env (repo root or apps/api): SUPABASE_DATABASE_URL=...
+# optional override: SEMANTIC_SEARCH_DATABASE_URL=...
+# optional offline switch: SEMANTIC_SEARCH_ENABLED=0
+```
+
+SQLite-only local development does not need the vector DB for the rest of the
+site: without the ML dependencies/model the GraphQL query returns
+`SEMANTIC_SEARCH_UNAVAILABLE` and the storefront automatically uses keyword
+search instead. The first semantic query downloads the MiniLM model from
+Hugging Face and is slower; subsequent queries reuse the loaded model.
 
 ## Recommendations & personalized previews
 
-The integration wraps the two remote AI feature branches behind a Django
-service layer:
+The integration wraps the two remote AI feature branches (already present in
+this repo) behind a Django service layer:
 
 - `apps/api/apps/recommendations/data.py` maps the Django catalog and the
   reader's `UserBook` shelf, reviews/ratings, orders/entitlements, server cart,
@@ -277,12 +317,12 @@ query {
 }
 ```
 
-All three queries require a signed-in session. `recommendations` returns
-`RECOMMENDATIONS_UNAVAILABLE` if the engine is disabled
+All three queries require a signed-in session. `recommendations` returns a
+stable `RECOMMENDATIONS_UNAVAILABLE` error if the engine/backend is disabled
 (`RECOMMENDATIONS_ENABLED=0`). `personalizedPreview` returns
 `PERSONALIZED_PREVIEW_UNAVAILABLE` when `PERSONALIZED_PREVIEW_ENABLED=0` or the
-LLM/dependencies are not configured. `whyRecommended` always works: it uses the
-LLM when configured and otherwise renders the structured reasons
+LLM/dependencies are not configured. `whyRecommended` always works: it uses
+the LLM when configured and otherwise renders the structured reasons
 deterministically.
 
 Readers tune results in **My shelf → Reading preferences** with favorite
@@ -291,14 +331,15 @@ subjects/topics, favorite authors, and reading goals; these are stored in
 cached in Django's configured cache with a data fingerprint, so shelf, rating,
 order, cart, and preference changes lazily refresh the list.
 
-Configure the LLM only if you want AI-written previews/explanations:
+Install/configure the LLM only if you want written previews/explanations:
 
 ```bash
-pip install -r requirements.txt
-# apps/api/.env or repo .env:
+pip install -r requirements.txt   # pydantic, numpy, optional openai/redis
+# apps/api/.env (or repo .env):
 # LLM_BASE_URL=https://api.openai.com/v1
 # LLM_API_KEY=...
 # LLM_MODEL=...
+# LLM_BASE_URL / LLM_API_KEY / LLM_MODEL are required for AI-written previews.
 ```
 
 ## Google sign-in
@@ -429,20 +470,22 @@ backend mocked; the pure rule/decision helpers are tested directly.
 - `POST /api/auth/register/`, `.../signin/`, `.../signout/` · `GET /api/auth/me/`
   (payload includes parsed `preferences`)
 - `GET /api/auth/google/status/` · `/login/` · `/callback/` — Google OAuth 2.0
-- `POST /graphql/` — queries: `books`, `book`, `categories`, `authors`,
-  `recommendations`, `whyRecommended`, `personalizedPreview`,
-  `bookReviews`, `reviewSummary`, `journalArticles`, `myReadingList`, `myReviews`;
+- `POST /graphql/` — queries: `books`, `book`, `semanticSearch`,
+  `categories`, `authors`, `recommendations`, `whyRecommended`,
+  `personalizedPreview`, `bookReviews`, `reviewSummary`, `journalArticles`,
+  `myReadingList`, `myReviews`;
   mutations: `createReview`, `createOrder` (incl. server-side `FOLIO10`
   promo), `setReadingStatus`, `removeReadingStatus`,
   `updatePreferences`, `updateProfile`
-- Django admin at `/admin/` — Ketaby operations dashboard and fulfillment/moderation tools (see below)
+- React admin at `/admin/` backed by the staff-only JSON API at `/api/admin/` (see below); the legacy Django admin stays at `/django-admin/` during the transition
 
 GraphiQL is served at `/graphql/` when `DEBUG` is on (dev settings).
 
 ## Admin panel (`/admin/`)
 
-Enhanced built-in Django admin (no new frontend app or Python dependencies).
-Create a superuser first:
+The operations console at `/admin/` is a standalone React app (`apps/admin/`) backed by a staff-only JSON API (`/api/admin/`, `apps/api/apps/admin_api/`). It reuses the existing Django service layer (`transition_order`, catalog inventory services, review moderation, dashboard helpers), so stock restoration, permissions, and `LogEntry` audit logging are identical to the legacy Django admin. No new Python dependencies.
+
+Create a superuser and staff groups first:
 
 ```bash
 cd apps/api
@@ -450,30 +493,26 @@ python manage.py createsuperuser
 python manage.py bootstrap_admin_groups   # idempotent staff groups
 ```
 
-Sign in at `http://localhost:5174/admin/` (Vite proxies `/admin`, `/static`,
-`/media` to the API) or `http://127.0.0.1:8000/admin/`.
+**Run the admin:**
 
-- **Dashboard:** KPI cards (published books, low/out of stock, orders today /
-  7 days, pending reviews, newsletter subscribers), a 7-day order/revenue bar
-  chart, and Latest Orders / Pending Reviews / Low Stock queues. Revenue totals
-  and user count are visible to superusers only.
-- **Catalog:** cover thumbnails, stock badges, low-stock and missing-price
-  filters, search across authors/publishers, status actions (publish with
-  incomplete-price/stock warning), and confirmed bulk `Set stock to N`,
-  `Restock by N`, `Set price` actions. Non-superusers cannot edit import-managed
-  fields (`meta_data`, `drm_protected`, `subscription_eligible`) or slugs.
-- **Orders:** `Mark placed`, `Mark fulfilled`, and `Cancel & restock` actions;
-  order status changes are validated against allowed transitions and **cancelling
-  restores `Book.stock` atomically** (checkout history stays read-only, deletion
-  is superuser-only). Custom bulk actions and transitions are recorded in
-  `django_admin_log`.
-- **Reviews:** pending-first moderation queue, helpful-vote count and inline,
-  audited publish/pending/reject actions, superuser-only deletion, and a
-  read-only **Moderation note** showing why the AI service queued/rejected a
-  review.
-- **Staff groups:** `bootstrap_admin_groups` creates *Catalog & Orders Staff*
-  (view/change on catalog, orders, reviews; no delete or accounts access) and
-  *Moderators* (`view_review`, `change_review`). Accounts/address PII is
-  superuser-only.
+- **Development:** `npm --prefix apps/admin install` once, then `npm run dev:admin` (Vite on `http://localhost:5175/admin/`, proxying `/api`, `/graphql`, `/media` to `:8000`) alongside `npm run dev:api`. Sign in with a staff account.
+- **Production-style build:** `npm run build:admin` emits `apps/api/app/static/admin-app/` (git-ignored); Django serves the SPA shell at `/admin/` and the existing `collectstatic` pipeline publishes the hashed assets. (`http://localhost:5174/admin/` also works through the storefront Vite proxy once built.)
+- **Rollback:** set `REACT_ADMIN_ENABLED=0` to route `/admin/` back to Django admin. The legacy Django admin also remains reachable at `/django-admin/` during the transition.
 
-See `docs/admin-panel-build-plan.md` for the full design and test checklist.
+**What it covers** (parity with the previous Django admin):
+
+- **Dashboard:** KPI cards (published books, low/out of stock, orders today / 7 days, pending reviews, newsletter subscribers; superuser-only gross revenue and user count), a 7-day order/revenue bar chart, and Latest Orders / Pending Reviews / Low Stock queues with nav badges.
+- **Catalog:** book search/filter/sort/paginated list, cover thumbnails, stock badges; bulk publish/unpublish/block/draft plus confirmed `Set stock`, `Restock`, and `Set price` actions with previews and publish warnings; book create/edit with validation, slug read-only after creation, and superuser-only import-managed fields (`meta_data`, `drm_protected`, `subscription_eligible`); authors, categories, and publishers CRUD.
+- **Orders:** searchable/filterable list, read-only checkout detail, `Mark placed`, `Mark fulfilled`, and `Cancel & restock` actions; transitions are validated and **cancelling restores `Book.stock` atomically exactly once** (checkout history stays read-only, deletion is superuser-only). Bulk transitions report per-order errors.
+- **Reviews:** pending-first moderation queue, status/rating/verified/date filters, helpful-vote details, audited publish/pending/reject actions, superuser-only deletion, and the read-only **Moderation note** from the AI service.
+- **Community (superuser-only):** users (contact fields, active/staff/superuser flags, group assignment, self-lockout protection), addresses CRUD, and a read-only helpful-votes list.
+- **Access control:** reuses Django session auth + CSRF through a dedicated CSRF-protected `/api/admin/auth/login/`; every admin API endpoint re-checks `is_staff` and model permissions, and `/api/admin/me/` returns the UI capability map. Staff groups remain *Catalog & Orders Staff* (view/change on catalog, orders, reviews; no delete or accounts access) and *Moderators* (`view_review`, `change_review`). Accounts/address PII is superuser-only.
+
+Run the admin tests:
+
+```bash
+cd apps/api && python manage.py test apps.admin_api apps.orders apps.catalog apps.reviews apps.core apps.accounts
+npm run test:admin
+```
+
+See `docs/admin-react-rebuild-plan.md` for the React rebuild design and `docs/admin-panel-build-plan.md` for the server-side rules still enforced by both interfaces.

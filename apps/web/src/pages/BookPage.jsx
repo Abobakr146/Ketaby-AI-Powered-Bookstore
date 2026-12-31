@@ -189,7 +189,7 @@ export default function BookPage() {
       <section className="max-w-[560px] mx-auto px-5 py-20 text-center space-y-5">
         <h1 className="font-serif text-[32px] font-semibold">Book not found</h1>
         <p className="reading-text text-[17px] text-[#5A5347]">
-          That title isn&apos;t available in the catalogue right now.
+          That book isn&apos;t available in the catalog right now.
         </p>
         <button
           type="button"
@@ -204,8 +204,9 @@ export default function BookPage() {
   const book = activeBook;
   const isLongDescription = (book.description || '').length > 240;
   const isWished = wishlist.includes(book.id);
+  const isEbook = Boolean(book.isEbook);
   const stock = stockState(book);
-  const maxQty = stock.known && stock.available ? book.stock : 1;
+  const maxQty = isEbook ? 1 : stock.known && stock.available ? book.stock : 1;
   const myReview = user
     ? myReviews.find((r) => String(r.bookId) === String(book.id))
     : null;
@@ -464,38 +465,49 @@ export default function BookPage() {
 
           <div className="font-serif text-[32px] font-semibold">{formatPrice(book.price)}</div>
 
-          {stock.known && (
-            <div
-              className={`text-[12px] font-semibold uppercase tracking-[0.06em] ${
-                stock.tone === 'out'
-                  ? 'text-[#9B3B30]'
-                  : stock.tone === 'low'
-                  ? 'text-[#B08A4F]'
-                  : 'text-[#3F6650]'
-              }`}
-            >
-              {stock.label}
+          {isEbook ? (
+            <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#2F4A3C]">
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Ebook · Instant access in your library</span>
             </div>
+          ) : (
+            stock.known && (
+              <div
+                className={`text-[12px] font-semibold uppercase tracking-[0.06em] ${
+                  stock.tone === 'out'
+                    ? 'text-[#9B3B30]'
+                    : stock.tone === 'low'
+                    ? 'text-[#B08A4F]'
+                    : 'text-[#3F6650]'
+                }`}
+              >
+                {stock.label}
+              </div>
+            )
           )}
 
           <div className="flex flex-wrap items-center gap-4">
-            <QuantitySelector
-              qty={detailQty}
-              onDecrease={() => setDetailQty((q) => Math.max(1, q - 1))}
-              onIncrease={() => setDetailQty((q) => Math.min(maxQty, q + 1))}
-            />
+            {!isEbook && (
+              <QuantitySelector
+                qty={detailQty}
+                onDecrease={() => setDetailQty((q) => Math.max(1, q - 1))}
+                onIncrease={() => setDetailQty((q) => Math.min(maxQty, q + 1))}
+              />
+            )}
             <button
               type="button"
-              onClick={() => addToBag(book.id, detailQty)}
-              disabled={!stock.available}
+              onClick={() => addToBag(book.id, isEbook ? 1 : detailQty)}
+              disabled={!isEbook && !stock.available}
               className={`flex-1 sm:flex-initial px-8 py-3.5 rounded-[3px] text-[12.5px] font-semibold uppercase tracking-[0.08em] inline-flex items-center justify-center gap-2 transition-colors ${
-                stock.available
+                isEbook || stock.available
                   ? 'bg-[#2F4A3C] text-[#F5F0E6] hover:bg-[#243A2E] cursor-pointer'
                   : 'bg-[#DBD1BF] text-[#8A8072] cursor-not-allowed'
               }`}
             >
-              <span>{stock.available ? 'Add to bag' : 'Out of stock'}</span>
-              {stock.available && <ArrowUpRight className="w-4 h-4" />}
+              <span>
+                {isEbook ? 'Buy ebook' : stock.available ? 'Add to bag' : 'Out of stock'}
+              </span>
+              {(isEbook || stock.available) && <ArrowUpRight className="w-4 h-4" />}
             </button>
           </div>
 
@@ -511,9 +523,26 @@ export default function BookPage() {
                   ? `Continue reading · page ${book.readerAccess.progressPage}`
                   : book.readerAccess.progressBps > 0
                     ? `Continue reading · ${Math.round(book.readerAccess.progressBps / 100)}%`
-                    : 'Read PDF in browser'}
+                    : 'Read in your library'}
               </span>
             </button>
+          ) : book.readerAccess?.owned ? (
+            <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#5A5347]">
+              <span>In your library — your edition is being prepared.</span>
+              <button
+                type="button"
+                onClick={() => navigateTo('library')}
+                className="font-semibold uppercase tracking-[0.06em] text-[#2F4A3C] underline decoration-[#2F4A3C]/30 underline-offset-[4px] hover:decoration-[#2F4A3C] cursor-pointer"
+              >
+                Open library
+              </button>
+            </div>
+          ) : isEbook ? (
+            <p className="text-[12px] text-[#5A5347]">
+              {user
+                ? 'Buy once — this ebook is added to your library, ready to read in the browser.'
+                : 'Sign in when you buy — your ebook is saved to your library.'}
+            </p>
           ) : book.readerAccess?.hasPdf ? (
             <p className="text-[12px] text-[#5A5347]">
               {user
@@ -592,12 +621,21 @@ export default function BookPage() {
           </div>
 
           <div className="text-[12px] text-[#8A8072] space-y-1 pt-1">
-            <div>
-              {stock.available
-                ? `${stock.label} · Ships in 1–2 business days`
-                : 'Currently unavailable · Check back soon'}
-            </div>
-            <div>Free delivery on orders over {formatPrice(FREE_DELIVERY_THRESHOLD)}.</div>
+            {isEbook ? (
+              <>
+                <div>Instant access in your library after checkout.</div>
+                <div>Read in the browser — your place is saved automatically.</div>
+              </>
+            ) : (
+              <>
+                <div>
+                  {stock.available
+                    ? `${stock.label} · Ships in 1–2 business days`
+                    : 'Currently unavailable · Check back soon'}
+                </div>
+                <div>Free delivery on orders over {formatPrice(FREE_DELIVERY_THRESHOLD)}.</div>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -621,7 +659,7 @@ export default function BookPage() {
         <div className="lg:col-span-5 bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-7 space-y-4">
           <h3 className="font-serif text-[20px] font-semibold">About {book.author}</h3>
           <p className="reading-text text-[16px] leading-[1.65] text-[#5A5347]">
-            {book.authorBio || `More from ${book.author} — explore the catalogue to find other titles by this author.`}
+            {book.authorBio || `More from ${book.author} — explore the catalog to find other books by this author.`}
           </p>
           <button
             type="button"
@@ -641,7 +679,7 @@ export default function BookPage() {
         <div>
           <h2 className="font-serif text-[28px] font-semibold">Related research</h2>
           <p className="reading-text text-[16px] text-[#5A5347] mt-1">
-            Other open-access titles in related fields.
+            Other open-access books in related fields.
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-7">

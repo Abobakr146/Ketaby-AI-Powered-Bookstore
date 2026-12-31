@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Search } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
 import { SHELVES } from '../data/content.js';
-import { searchHaystack, shelfMatches } from '../lib/books.js';
+import { normalizeBook, searchHaystack, shelfMatches } from '../lib/books.js';
+import * as api from '../services/api.js';
 import BookCard from '../components/BookCard.jsx';
 
 const FILTER_LABEL = 'eyebrow text-[10px] text-[#2F4A3C] mb-2.5';
@@ -11,6 +12,7 @@ export default function DiscoverPage() {
   const {
     page,
     books,
+    booksById,
     booksSource,
     booksLoading,
     navigateTo,
@@ -25,6 +27,11 @@ export default function DiscoverPage() {
   const [selectedFormats, setSelectedFormats] = useState([]);
   const [minRating, setMinRating] = useState(0);
   const [sortBy, setSortBy] = useState('best');
+  const [semanticResults, setSemanticResults] = useState([]);
+  const [semanticQuery, setSemanticQuery] = useState('');
+  const [semanticStatus, setSemanticStatus] = useState('idle'); // idle | loading | ready | error
+  const semanticRequestRef = useRef(0);
+  const semanticStateRef = useRef({ query: '', status: 'idle' });
 
   const genres = useMemo(
     () => [...new Set(books.map((b) => b.genre).filter(Boolean))],
@@ -47,18 +54,80 @@ export default function DiscoverPage() {
     }
   }, [page, pendingSearch, setPendingSearch]);
 
+  const runSemanticSearch = useCallback(async (rawQuery) => {
+    const q = rawQuery.trim();
+    if (!q) return;
+    // A submit right after typing shouldn't duplicate the debounced request.
+    if (semanticStateRef.current.query === q && semanticStateRef.current.status === 'loading') {
+      return;
+    }
+    const requestId = semanticRequestRef.current + 1;
+    semanticRequestRef.current = requestId;
+    semanticStateRef.current = { query: q, status: 'loading' };
+    setSemanticQuery(q);
+    setSemanticStatus('loading');
+    try {
+      const results = await api.semanticSearchBooks(q, 50);
+      if (requestId !== semanticRequestRef.current) return;
+      semanticStateRef.current = { query: q, status: 'ready' };
+      setSemanticResults(Array.isArray(results) ? results : []);
+      setSemanticStatus('ready');
+    } catch {
+      if (requestId !== semanticRequestRef.current) return;
+      semanticStateRef.current = { query: q, status: 'error' };
+      setSemanticResults([]);
+      setSemanticStatus('error');
+    }
+  }, []);
+
+  // Debounced semantic search while typing; reset when the box is cleared.
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      semanticRequestRef.current += 1;
+      semanticStateRef.current = { query: '', status: 'idle' };
+      setSemanticResults([]);
+      setSemanticQuery('');
+      setSemanticStatus('idle');
+      return undefined;
+    }
+    const timer = setTimeout(() => runSemanticSearch(q), 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery, runSemanticSearch]);
+
   const shelfTitle = SHELVES.find((s) => s.id === discoverShelfId)?.title;
+  const trimmedQuery = searchQuery.trim();
+  const activeSearch = trimmedQuery.length > 0;
+  const semanticMatchesCurrent =
+    activeSearch && semanticQuery === trimmedQuery && semanticStatus === 'ready';
+  const semanticPending =
+    activeSearch &&
+    !(semanticQuery === trimmedQuery && (semanticStatus === 'ready' || semanticStatus === 'error'));
+  const semanticFailed =
+    activeSearch && semanticQuery === trimmedQuery && semanticStatus === 'error';
+
+  const semanticBooks = useMemo(() => {
+    if (!semanticMatchesCurrent) return [];
+    return semanticResults
+      .map((item) => booksById[item.id] || (item && item.id ? normalizeBook(item) : null))
+      .filter(Boolean);
+  }, [semanticMatchesCurrent, semanticResults, booksById]);
 
   const filteredBooks = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return books
+    if (semanticPending) return [];
+    const q = trimmedQuery.toLowerCase();
+    // When semantic results are ready they define the base set and order;
+    // the remaining filters refine that list. On failure, fall back to the
+    // local keyword haystack so search still works.
+    const baseBooks = semanticMatchesCurrent ? semanticBooks : books;
+    return baseBooks
       .filter((b) => {
         if (!shelfMatches(b, discoverShelfId)) return false;
         if (selectedGenres.length && !selectedGenres.includes(b.genre)) return false;
         if (selectedLanguages.length && !selectedLanguages.includes(b.language)) return false;
         if (selectedFormats.length && !selectedFormats.includes(b.format)) return false;
         if (minRating > 0 && (b.rating === null || b.rating < minRating)) return false;
-        if (q) return searchHaystack(b).includes(q);
+        if (q && !semanticMatchesCurrent) return searchHaystack(b).includes(q);
         return true;
       })
       .sort((a, b) => {
@@ -69,12 +138,15 @@ export default function DiscoverPage() {
       });
   }, [
     books,
+    semanticBooks,
+    semanticMatchesCurrent,
+    semanticPending,
+    trimmedQuery,
     discoverShelfId,
     selectedGenres,
     selectedLanguages,
     selectedFormats,
     minRating,
-    searchQuery,
     sortBy,
   ]);
 
@@ -91,6 +163,11 @@ export default function DiscoverPage() {
     setMinRating(0);
     setSearchQuery('');
     setDiscoverShelfId('');
+    semanticRequestRef.current += 1;
+    semanticStateRef.current = { query: '', status: 'idle' };
+    setSemanticResults([]);
+    setSemanticQuery('');
+    setSemanticStatus('idle');
   };
 
   return (
@@ -98,23 +175,27 @@ export default function DiscoverPage() {
       <div>
         <div className="eyebrow text-[#2F4A3C] mb-3">Open-access engineering &amp; manufacturing research</div>
         <h1 className="font-serif text-[38px] sm:text-[48px] font-semibold tracking-[-0.02em] leading-[1.06]">
-          Peer-reviewed titles,
+          Peer-reviewed books,
           <br />
           just a search away.
         </h1>
         {booksSource === 'offline' && !booksLoading && (
           <p className="text-[12.5px] text-[#9B3B30] mt-3">
-            Could not reach the Ketaby API — the catalogue is unavailable right now. Start the
+            Could not reach the Ketaby API — the catalog is unavailable right now. Start the
             backend (apps/api on port 8000) and reload.
           </p>
         )}
       </div>
 
-      {/* The grid filters the loaded catalogue client-side. The GraphQL
-          `books(search:)` argument offers the same search server-side — see
-          services/api.js / resolvers. */}
+      {/* Search queries the GraphQL `semanticSearch` resolver (pgvector
+          chunk embeddings), then the remaining filters refine those ranked
+          results client-side. If the semantic backend is unavailable the page
+          falls back to the local keyword haystack. */}
       <form
-        onSubmit={(e) => e.preventDefault()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (trimmedQuery) runSemanticSearch(trimmedQuery);
+        }}
         className="flex items-center bg-[#FCFAF5] border border-[#26231D]/20 rounded-[4px] p-1.5 pl-5 focus-within:border-[#2F4A3C] transition-colors"
       >
         <Search className="w-4 h-4 text-[#8A8072] mr-3 shrink-0" />
@@ -238,11 +319,18 @@ export default function DiscoverPage() {
         <div className="lg:col-span-9 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="font-serif text-[17px] font-semibold">
-              {booksLoading
-                ? 'Loading the shelves…'
-                : `${filteredBooks.length} matching ${filteredBooks.length === 1 ? 'title' : 'titles'} for “${
+              {booksLoading || semanticPending
+                ? semanticPending
+                  ? 'Searching semantically…'
+                  : 'Loading the shelves…'
+                : `${filteredBooks.length} matching ${filteredBooks.length === 1 ? 'book' : 'books'} for “${
                     searchQuery || shelfTitle || 'All books'
                   }”`}
+              {semanticMatchesCurrent && (
+                <span className="ml-2.5 align-middle inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#D5DED2] text-[10px] font-semibold uppercase tracking-[0.08em] text-[#2F4A3C]">
+                  Semantic
+                </span>
+              )}
             </div>
             <div className="inline-flex items-center gap-2 text-[13px]">
               <span className="text-[#8A8072]">Sort:</span>
@@ -259,10 +347,20 @@ export default function DiscoverPage() {
             </div>
           </div>
 
-          {filteredBooks.length === 0 && !booksLoading ? (
+          {semanticFailed && (
+            <p className="text-[12.5px] text-[#9B3B30]">
+              Semantic search is unavailable right now — showing keyword matches instead.
+            </p>
+          )}
+
+          {semanticPending ? (
+            <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-10 text-center reading-text text-[16px] text-[#5A5347]">
+              Searching the shelves by meaning…
+            </div>
+          ) : filteredBooks.length === 0 && !booksLoading ? (
             <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-10 text-center reading-text text-[16px] text-[#5A5347]">
               {booksSource === 'offline'
-                ? 'The catalogue is unavailable — start the Ketaby API (apps/api) and reload.'
+                ? 'The catalog is unavailable — start the Ketaby API (apps/api) and reload.'
                 : 'No books match those filters yet.'}{' '}
               {booksSource !== 'offline' && (
                 <button
@@ -289,7 +387,7 @@ export default function DiscoverPage() {
               onClick={() => navigateTo('concierge')}
               className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#D8BD8A] underline decoration-[#D8BD8A]/30 underline-offset-[6px] hover:decoration-[#D8BD8A] cursor-pointer"
             >
-              <span>Describe it to your research concierge.</span>
+              <span>Describe it to Book Finder.</span>
               <ArrowUpRight className="w-4 h-4" />
             </button>
           </div>

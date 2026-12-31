@@ -101,15 +101,28 @@ def select_reader_asset(user, book, requested_asset_id=None, *, now=None):
 
 
 def library_entries(user, limit=100):
-    """All currently-readable owned books, one entry per book.
+    """All owned books, one entry per book.
 
     Returns dicts `{book, asset, asset_id, entitlement, progress}` ordered by
-    most recent reading activity, then most recently granted access. Unread
-    owned books are included with `progress=None`; a book read on a retired
-    (but still permitted) asset keeps that asset and progress.
+    most recent reading activity, then most recently granted access. Owned
+    ebooks appear immediately even before a PDF asset is registered; those
+    entries have `asset=None`, `asset_id=None`, and `progress=None` until the
+    asset is linked. Unread owned books are included with `progress=None`; a
+    book read on a retired (but still permitted) asset keeps that asset and
+    progress.
     """
     limit = max(1, min(int(limit or 100), 200))
     active = _active_entitlements_qs(user)
+    entitlements = list(
+        active.select_related("book").order_by("-granted_at", "-id")
+    )
+    if not entitlements:
+        return []
+
+    entitlements_by_book = {}
+    for entitlement in entitlements:
+        entitlements_by_book.setdefault(entitlement.book_id, []).append(entitlement)
+
     links = list(
         EntitlementAsset.objects.filter(
             entitlement__in=active,
@@ -118,10 +131,11 @@ def library_entries(user, limit=100):
         .select_related("book", "asset", "entitlement")
         .order_by("-entitlement__granted_at", "entitlement_id", "asset_id")
     )
-    if not links:
-        return []
 
-    books = {}
+    books = {
+        book_id: entries[0].book
+        for book_id, entries in entitlements_by_book.items()
+    }
     permitted = {}  # book_id -> {asset_id: (entitlement, asset)}
     for link in links:
         books.setdefault(link.book_id, link.book)
@@ -141,33 +155,42 @@ def library_entries(user, limit=100):
     }
 
     entries = []
-    for book_id, asset_map in permitted.items():
-        progress_ids = [aid for aid in asset_map if aid in progress_by_asset]
-        if progress_ids:
-            chosen_id = max(
-                progress_ids,
-                key=lambda aid: (
-                    progress_by_asset[aid].last_read_at,
-                    progress_by_asset[aid].id,
-                ),
-            )
+    for book_id, book_entitlements in entitlements_by_book.items():
+        asset_map = permitted.get(book_id) or {}
+        if asset_map:
+            progress_ids = [aid for aid in asset_map if aid in progress_by_asset]
+            if progress_ids:
+                chosen_id = max(
+                    progress_ids,
+                    key=lambda aid: (
+                        progress_by_asset[aid].last_read_at,
+                        progress_by_asset[aid].id,
+                    ),
+                )
+            else:
+                chosen_id = max(
+                    asset_map,
+                    key=lambda aid: (
+                        asset_map[aid][1].is_active,
+                        asset_map[aid][1].position,
+                        asset_map[aid][1].created_at,
+                        str(aid),
+                    ),
+                )
+            entitlement, asset = asset_map[chosen_id]
+            progress = progress_by_asset.get(chosen_id)
+            asset_id = chosen_id
         else:
-            chosen_id = max(
-                asset_map,
-                key=lambda aid: (
-                    asset_map[aid][1].is_active,
-                    asset_map[aid][1].position,
-                    asset_map[aid][1].created_at,
-                    str(aid),
-                ),
-            )
-        entitlement, asset = asset_map[chosen_id]
-        progress = progress_by_asset.get(chosen_id)
+            # Purchased ebook whose PDF asset has not been registered yet.
+            entitlement = book_entitlements[0]
+            asset = None
+            asset_id = None
+            progress = None
         entries.append(
             {
                 "book": books[book_id],
                 "asset": asset,
-                "asset_id": chosen_id,
+                "asset_id": asset_id,
                 "entitlement": entitlement,
                 "progress": progress,
                 "sort_dt": progress.last_read_at
@@ -200,11 +223,12 @@ def continue_reading_rows(user, limit=8):
 def reader_access_summary(user, book_ids):
     """Batched summary for BookType.readerAccess.
 
-    Returns `{book_id: {can_read, can_download, has_pdf, progress_page, progress_bps}}`.
+    Returns `{book_id: {owned, can_read, can_download, has_pdf, progress_page, progress_bps}}`.
     """
     ids = [book_id for book_id in book_ids if book_id is not None]
     summary = {
         book_id: {
+            "owned": False,
             "can_read": False,
             "can_download": False,
             "has_pdf": False,
@@ -230,6 +254,14 @@ def reader_access_summary(user, book_ids):
             summary[book_id]["has_pdf"] = True
 
     active = _active_entitlements_qs(user)
+    owned_ids = set(
+        active.filter(book_id__in=ids)
+        .values_list("book_id", flat=True)
+        .distinct()
+    )
+    for book_id in owned_ids:
+        if book_id in summary:
+            summary[book_id]["owned"] = True
     links = list(
         EntitlementAsset.objects.filter(
             entitlement__in=active,

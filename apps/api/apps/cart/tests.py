@@ -21,9 +21,13 @@ def make_user(username="reader"):
     )
 
 
-def make_book(stock, price="100.00", title="Test Book"):
+def make_book(stock, price="100.00", title="Test Book", format="paperback"):
     return Book.objects.create(
-        title=title, stock=stock, price=Decimal(price), status="published"
+        title=title,
+        stock=stock,
+        price=Decimal(price),
+        status="published",
+        format=format,
     )
 
 
@@ -106,6 +110,29 @@ class CartMutationTests(TestCase):
         self.assertIsNotNone(result.errors)
         self.assertIn("Only 10 left", result.errors[0].message)
         self.assertEqual(CartItem.objects.count(), 0)
+
+    def test_ebook_is_never_stock_limited_and_holds_one_licence(self):
+        ebook = make_book(
+            stock=0, price="50.00", title="Ebook", format="ebook"
+        )
+        result = run(
+            ADD, {"bookId": str(ebook.id), "quantity": 3}, user=self.user
+        )
+        self.assertIsNone(result.errors, result.errors)
+        self.assertEqual(quantities(result)[str(ebook.id)], 1)
+        again = run(
+            ADD, {"bookId": str(ebook.id), "quantity": 2}, user=self.user
+        )
+        self.assertIsNone(again.errors, again.errors)
+        self.assertEqual(quantities(again)[str(ebook.id)], 1)
+        merge = run(
+            MERGE,
+            {"items": [{"bookId": str(ebook.id), "quantity": 9}]},
+            user=self.user,
+        )
+        self.assertIsNone(merge.errors, merge.errors)
+        items = merge.data["cartMerge"]["cart"]["items"]
+        self.assertEqual(items[0]["quantity"], 1)
 
     def test_set_quantity(self):
         run(ADD, {"bookId": str(self.book.id), "quantity": 1}, user=self.user)

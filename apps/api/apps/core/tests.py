@@ -127,7 +127,7 @@ class KetabyAdminSiteTests(TestCase):
     def test_index_denies_anonymous_users(self):
         response = self.client.get(self.index_url)
         self.assertEqual(response.status_code, 302)
-        self.assertIn("/admin/login/", response["Location"])
+        self.assertIn(reverse("admin:login"), response["Location"])
 
     def test_index_renders_dashboard_and_branding_for_staff(self):
         from django.contrib.auth.models import Permission

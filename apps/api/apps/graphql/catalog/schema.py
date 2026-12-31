@@ -7,6 +7,7 @@ from .resolvers import (
     resolve_books,
     resolve_categories,
     resolve_review_summary,
+    resolve_semantic_search,
 )
 from .types import (
     AuthorType,
@@ -28,6 +29,13 @@ class CatalogQueries:
         format=graphene.String(),
         min_rating=graphene.Float(),
         sort=graphene.String(),
+    )
+
+    semantic_search = graphene.List(
+        graphene.NonNull(BookType),
+        query=graphene.String(required=True),
+        limit=graphene.Int(default_value=10),
+        threshold=graphene.Float(),
     )
 
     book = graphene.Field(
@@ -64,6 +72,12 @@ class CatalogQueries:
             format=format,
             min_rating=min_rating,
             sort=sort,
+        )
+
+    @staticmethod
+    def resolve_semantic_search(root, info, query, limit=10, threshold=None):
+        return resolve_semantic_search(
+            info, query, limit=limit, threshold=threshold
         )
 
     @staticmethod

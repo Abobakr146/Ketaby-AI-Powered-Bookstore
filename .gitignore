@@ -20,6 +20,8 @@ __pycache__/
 db.sqlite3
 media/
 staticfiles/
+# React admin build output (built from apps/admin, collected via collectstatic)
+apps/api/app/static/admin-app/
 
 # Node (apps/web)
 node_modules/

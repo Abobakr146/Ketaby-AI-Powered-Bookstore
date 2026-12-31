@@ -4,10 +4,11 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
 from apps.accounts.models import Address, User
+from apps.core.admin_policy import accounts_allowed
 
 
 def _superusers_only(self, request, obj=None):
-    return bool(request.user and request.user.is_superuser)
+    return accounts_allowed(request.user)
 
 
 @admin.register(User)

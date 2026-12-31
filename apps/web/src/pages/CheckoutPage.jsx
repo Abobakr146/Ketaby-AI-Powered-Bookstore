@@ -26,40 +26,32 @@ export default function CheckoutPage() {
   const [checkoutEmail, setCheckoutEmail] = useState(user?.email || '');
   const [firstName, setFirstName] = useState(user?.firstName || '');
   const [lastName, setLastName] = useState(user?.lastName || '');
-  const [street, setStreet] = useState('');
-  const [apt, setApt] = useState('');
-  const [city, setCity] = useState('');
-  const [zip, setZip] = useState('');
-  const [stateRegion, setStateRegion] = useState('');
-  const [country, setCountry] = useState('United States');
-  const [phone, setPhone] = useState('');
-  const [sameAsBilling, setSameAsBilling] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState('card');
   const [orderPlaced, setOrderPlaced] = useState(false);
+  const [placedHadPhysical, setPlacedHadPhysical] = useState(false);
   const [orderNote, setOrderNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
   const [placedReaderBookId, setPlacedReaderBookId] = useState(null);
 
   const visibleItems = bag.filter((item) => booksById[item.id]);
-  const hasDigitalItem = visibleItems.some(
-    (item) => booksById[item.id]?.readerAccess?.hasPdf
-  );
-  const needsReaderSignIn = !user && hasDigitalItem;
+  const hasPhysicalItems = visibleItems.some((item) => !booksById[item.id]?.isEbook);
+  // Every ebook purchase is bound to an account so it appears in the library.
+  const needsSignIn = !user;
 
   const placeOrder = async (e) => {
     e.preventDefault();
     setCheckoutError('');
-    if (needsReaderSignIn) {
-      setCheckoutError('Sign in to purchase books with an in-browser PDF edition.');
+    if (needsSignIn) {
+      setCheckoutError('Sign in to purchase ebooks and save them to your library.');
       return;
     }
     setSubmitting(true);
 
     // Orders are placed through the backend `createOrder` mutation, which is
-    // the authoritative check for stock, pricing, and the promo. Any failure
-    // (out of stock, unreachable API, validation) is surfaced and the bag is
-    // kept intact so the customer can correct and retry.
+    // the authoritative check for pricing and the promo. Any failure
+    // (unreachable API, validation) is surfaced and the bag is kept intact so
+    // the customer can correct and retry.
     const allApiBooks = visibleItems.length > 0 && visibleItems.every((i) => isUuid(i.id));
     if (!allApiBooks) {
       setSubmitting(false);
@@ -73,17 +65,18 @@ export default function CheckoutPage() {
         email: checkoutEmail,
         firstName,
         lastName,
-        street: apt ? `${street}, ${apt}` : street,
-        city,
-        postalCode: zip,
-        state: stateRegion,
-        country,
-        phone,
+        // Ebooks need no shipping address.
+        street: '',
+        city: '',
+        postalCode: '',
+        state: '',
+        country: 'United States',
+        phone: '',
         paymentMethod,
         promoCode: promoApplied ? 'FOLIO10' : '',
         items: visibleItems.map((item) => ({
           bookId: item.id,
-          quantity: item.qty,
+          quantity: booksById[item.id]?.isEbook ? 1 : item.qty,
         })),
       });
     } catch (err) {
@@ -97,6 +90,7 @@ export default function CheckoutPage() {
       ? visibleItems.find((item) => booksById[item.id]?.readerAccess?.hasPdf)
       : null;
     setPlacedReaderBookId(readableItem ? readableItem.id : null);
+    setPlacedHadPhysical(hasPhysicalItems);
     clearBag();
     setOrderPlaced(true);
     setOrderNote(
@@ -118,31 +112,35 @@ export default function CheckoutPage() {
           Your bag
         </button>
         <span>›</span>
-        <span className="text-[#26231D] font-semibold">Billing &amp; payment</span>
+        <span className="text-[#26231D] font-semibold">Payment</span>
         <span>›</span>
-        <span>A new chapter</span>
+        <span>Your library</span>
       </div>
 
       <div>
         <div className="eyebrow text-[#2F4A3C] mb-3">A few last details</div>
         <h1 className="font-serif text-[38px] sm:text-[46px] font-semibold tracking-[-0.02em]">
-          Almost on your bookshelf.
+          Almost in your library.
         </h1>
         <p className="reading-text text-[17px] text-[#5A5347] mt-2">
-          A few details, then we&apos;ll take it from here.
+          {hasPhysicalItems
+            ? 'A few details, then we’ll take it from here.'
+            : 'Your ebooks unlock in your library the moment you pay.'}
         </p>
       </div>
 
       {orderPlaced ? (
-        <div
-          className="bg-[#D5DED2] rounded-[6px] border border-[#2F4A3C]/20 p-10 text-center space-y-4 max-w-[620px]"
-        >
+        <div className="bg-[#D5DED2] rounded-[6px] border border-[#2F4A3C]/20 p-10 text-center space-y-4 max-w-[660px]">
           <div className="w-12 h-12 rounded-full bg-[#2F4A3C] text-[#F5F0E6] flex items-center justify-center mx-auto">
             <Check className="w-5 h-5" />
           </div>
-          <h2 className="font-serif text-[32px] font-semibold">Your parcel is on its way.</h2>
+          <h2 className="font-serif text-[32px] font-semibold">
+            {placedHadPhysical ? 'Your order is confirmed.' : 'Your ebooks are in your library.'}
+          </h2>
           <p className="reading-text text-[17px] text-[#3D372E]">
-            Thank you — your order is confirmed. Happy reading!
+            {placedHadPhysical
+              ? 'Thank you — your order is confirmed. Happy reading!'
+              : 'Thank you — every ebook you bought is saved to your library, ready whenever you are.'}
           </p>
           {orderNote && <p className="text-[12.5px] text-[#5A5347]">{orderNote}</p>}
           <div className="flex items-center justify-center gap-3 flex-wrap">
@@ -150,7 +148,7 @@ export default function CheckoutPage() {
               <button
                 type="button"
                 onClick={() => openReader(placedReaderBookId)}
-                className="px-6 py-3 rounded-[3px] bg-[#D8BD8A] text-[#1E2922] text-[12.5px] font-semibold uppercase tracking-[0.08em] hover:bg-[#C9AB74] transition-colors cursor-pointer"
+                className="px-6 py-3 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12.5px] font-semibold uppercase tracking-[0.08em] hover:bg-[#243A2E] transition-colors cursor-pointer"
               >
                 Start reading
               </button>
@@ -161,7 +159,7 @@ export default function CheckoutPage() {
                 onClick={() => navigateTo('library')}
                 className="px-6 py-3 rounded-[3px] border border-[#2F4A3C] text-[#2F4A3C] text-[12.5px] font-semibold uppercase tracking-[0.08em] hover:bg-[#2F4A3C] hover:text-[#F5F0E6] transition-colors cursor-pointer"
               >
-                View your library
+                Open your library
               </button>
             )}
             {user && (
@@ -179,7 +177,7 @@ export default function CheckoutPage() {
                 setOrderPlaced(false);
                 navigateTo('home');
               }}
-              className="px-6 py-3 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12.5px] font-semibold uppercase tracking-[0.08em] hover:bg-[#243A2E] transition-colors cursor-pointer"
+              className="px-6 py-3 rounded-[3px] bg-[#EDE5D6] text-[#26231D] text-[12.5px] font-semibold uppercase tracking-[0.08em] hover:bg-[#E0D5C0] transition-colors cursor-pointer"
             >
               Return home
             </button>
@@ -188,7 +186,7 @@ export default function CheckoutPage() {
       ) : visibleItems.length === 0 ? (
         <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-10 text-center space-y-4 max-w-[560px]">
           <h2 className="font-serif text-[24px] font-semibold">Your bag is empty</h2>
-          <p className="reading-text text-[16px] text-[#5A5347]">Add a book first, then come back to check out.</p>
+          <p className="reading-text text-[16px] text-[#5A5347]">Add an ebook first, then come back to check out.</p>
           <button
             type="button"
             onClick={() => navigateTo('discover')}
@@ -199,15 +197,15 @@ export default function CheckoutPage() {
         </div>
       ) : (
         <form onSubmit={placeOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-9 items-start">
-          {needsReaderSignIn && (
+          {needsSignIn && (
             <div className="lg:col-span-12 flex flex-wrap items-center justify-between gap-4 rounded-[5px] border border-[#2F4A3C]/25 bg-[#D5DED2] px-5 py-4">
               <div>
                 <div className="font-serif text-[18px] font-semibold text-[#243A2E]">
-                  Sign in to unlock your digital edition
+                  Sign in to buy your ebooks
                 </div>
                 <p className="mt-0.5 text-[13px] text-[#3D372E]">
-                  Your bag includes a book with an in-browser PDF. Sign in so the
-                  purchase is saved to your reading account.
+                  Every ebook you buy is saved to your account&apos;s library, ready to read
+                  in the browser. Sign in so we know where to add it.
                 </p>
               </div>
               <button
@@ -220,7 +218,7 @@ export default function CheckoutPage() {
             </div>
           )}
           <div className="lg:col-span-7 space-y-9">
-            <div className="space-y-3">
+            <div className="space-y-4">
               <h2 className="font-serif text-[21px] font-semibold flex items-baseline gap-2.5">
                 <span className="text-[13px] font-sans italic text-[#B08A4F]">01</span>
                 Your details
@@ -236,16 +234,9 @@ export default function CheckoutPage() {
                   className={INPUT_CLASS}
                 />
                 <p className="text-[11.5px] text-[#8A8072] mt-1.5">
-                  We&apos;ll send your order confirmation and delivery updates here.
+                  We&apos;ll send your receipt and library updates here.
                 </p>
               </div>
-            </div>
-
-            <div className="space-y-4">
-              <h2 className="font-serif text-[21px] font-semibold flex items-baseline gap-2.5">
-                <span className="text-[13px] font-sans italic text-[#B08A4F]">02</span>
-                Billing address
-              </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className={LABEL_CLASS}>First name</label>
@@ -270,115 +261,11 @@ export default function CheckoutPage() {
                   />
                 </div>
               </div>
-
-              <div>
-                <label className={LABEL_CLASS}>Street address</label>
-                <input
-                  type="text"
-                  required
-                  value={street}
-                  onChange={(e) => setStreet(e.target.value)}
-                  placeholder="Street and house number"
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              <div>
-                <label className={LABEL_CLASS}>
-                  Apartment, suite, etc. (optional)
-                </label>
-                <input
-                  type="text"
-                  value={apt}
-                  onChange={(e) => setApt(e.target.value)}
-                  placeholder="Apartment, suite, floor"
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className={LABEL_CLASS}>City</label>
-                  <input
-                    type="text"
-                    required
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    placeholder="City"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLASS}>ZIP / postal code</label>
-                  <input
-                    type="text"
-                    required
-                    value={zip}
-                    onChange={(e) => setZip(e.target.value)}
-                    placeholder="ZIP / postal code"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className={LABEL_CLASS}>State / region</label>
-                  <input
-                    type="text"
-                    value={stateRegion}
-                    onChange={(e) => setStateRegion(e.target.value)}
-                    placeholder="Select state"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLASS}>Country</label>
-                  <select
-                    value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                    className={INPUT_CLASS}
-                  >
-                    <option>United States</option>
-                    <option>United Kingdom</option>
-                    <option>Canada</option>
-                    <option>Egypt</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className={LABEL_CLASS}>
-                  Phone number (optional)
-                </label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="For delivery updates"
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSameAsBilling((s) => !s)}
-                className="w-full text-left bg-[#EDE5D6] rounded-[4px] px-4 py-3.5 border border-[#DBD1BF] hover:border-[#2F4A3C] transition-colors cursor-pointer"
-              >
-                <div className="text-[13px] font-semibold">
-                  Delivery address is the same as billing address
-                </div>
-                <div className="text-[11px] text-[#5A5347] mt-0.5">
-                  {sameAsBilling
-                    ? 'Selected · Use a different delivery address ↗'
-                    : 'Using a separate delivery address'}
-                </div>
-              </button>
             </div>
 
             <div className="space-y-4">
               <h2 className="font-serif text-[21px] font-semibold flex items-baseline gap-2.5">
-                <span className="text-[13px] font-sans italic text-[#B08A4F]">03</span>
+                <span className="text-[13px] font-sans italic text-[#B08A4F]">02</span>
                 Payment method
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -470,7 +357,7 @@ export default function CheckoutPage() {
                         <div>
                           <div className="font-serif text-[15px] font-semibold">{book.title}</div>
                           <div className="text-[11.5px] text-[#5A5347]">
-                            {book.format} · Qty {item.qty}
+                            {book.format} · {book.isEbook ? '1 personal licence' : `Qty ${item.qty}`}
                           </div>
                         </div>
                       </div>
@@ -488,8 +375,12 @@ export default function CheckoutPage() {
                   <span className="font-semibold">{formatPrice(totals.subtotal)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#5A5347]">Standard delivery</span>
-                  <span className="font-semibold text-[#3F6650]">Free</span>
+                  <span className="text-[#5A5347]">
+                    {hasPhysicalItems ? 'Standard delivery' : 'Digital delivery'}
+                  </span>
+                  <span className="font-semibold text-[#3F6650]">
+                    {hasPhysicalItems ? 'Free' : 'Instant'}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#5A5347]">Estimated tax</span>
@@ -505,25 +396,25 @@ export default function CheckoutPage() {
 
               <button
                 type="submit"
-                disabled={submitting || needsReaderSignIn}
+                disabled={submitting || needsSignIn}
                 className="w-full py-3.5 rounded-[3px] bg-[#2F4A3C] text-[#F5F0E6] text-[12.5px] font-semibold uppercase tracking-[0.08em] inline-flex items-center justify-center gap-2 hover:bg-[#243A2E] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <span>
-                  {needsReaderSignIn
+                  {needsSignIn
                     ? 'Sign in to purchase'
                     : submitting
                       ? 'Placing order…'
-                      : `Pay ${formatPrice(totals.grandTotal)} & place order`}
+                      : `Pay ${formatPrice(totals.grandTotal)} & add to library`}
                 </span>
                 <ArrowUpRight className="w-4 h-4" />
               </button>
             </div>
 
             <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-5 space-y-1.5 text-[12.5px]">
-              <div className="font-serif text-[16px] font-semibold">A little patience. A lovely parcel.</div>
-              <div className="text-[#5A5347]">Free standard delivery</div>
-              <div className="text-[#5A5347]">Arrives in 3–5 business days</div>
-              <div className="text-[#5A5347]">Easy returns within 30 days</div>
+              <div className="font-serif text-[16px] font-semibold">Instant access. Yours to keep.</div>
+              <div className="text-[#5A5347]">Added to your library immediately</div>
+              <div className="text-[#5A5347]">Read in the browser on any device</div>
+              <div className="text-[#5A5347]">Your place is saved automatically</div>
             </div>
 
             <button

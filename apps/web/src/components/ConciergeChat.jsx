@@ -3,7 +3,7 @@ import { useStore } from '../context/StoreContext.jsx';
 import { formatPrice } from '../lib/books.js';
 import BookCover from './BookCover.jsx';
 
-// Shared Folio concierge chat (home preview = 'compact', concierge page = 'full').
+// Shared Book Finder chat (home preview = 'compact', concierge page = 'full').
 export default function ConciergeChat({ variant = 'full' }) {
   const {
     messages,
@@ -27,10 +27,10 @@ export default function ConciergeChat({ variant = 'full' }) {
     >
       <div className="px-6 py-4 border-b border-[#DBD1BF] flex items-center gap-2.5 text-[#26231D]">
         <Sparkles className="w-4 h-4 text-[#2F4A3C]" />
-        <span className="font-serif text-[17px] font-semibold">Folio concierge</span>
+        <span className="font-serif text-[17px] font-semibold">Book Finder</span>
         {!compact && (
           <span className="ml-auto text-[11px] uppercase tracking-[0.12em] font-medium text-[#8A8072]">
-            Matched to the catalogue
+            Matched to our catalog
           </span>
         )}
       </div>
@@ -144,7 +144,7 @@ export default function ConciergeChat({ variant = 'full' }) {
         )}
         {isTyping && (
           <div className="reading-text text-[14px] text-[#8A8072] italic">
-            Folio is browsing the shelves...
+            Book Finder is searching the shelves...
           </div>
         )}
       </div>

@@ -1,0 +1,215 @@
+1
+00:00:00,550 --> 00:00:03,246
+Every great idea starts with the right book.
+
+2
+00:00:03,246 --> 00:00:07,105
+Meet Ketaby — an open-access bookstore built for curious minds.
+
+3
+00:00:07,105 --> 00:00:12,067
+In the next few minutes, we'll follow one reader from first click to final page —
+
+4
+00:00:12,067 --> 00:00:13,783
+then step behind the scenes.
+
+5
+00:00:13,783 --> 00:00:14,518
+Let's begin.
+
+6
+00:00:16,440 --> 00:00:21,803
+Nora starts in the catalogue, where every title is a peer-reviewed, open-access ebook,
+
+7
+00:00:21,803 --> 00:00:24,048
+sorted by subject and ready to read.
+
+8
+00:00:24,773 --> 00:00:27,350
+Advances in Circular Economy catches her eye.
+
+9
+00:00:27,350 --> 00:00:30,728
+On the book page, she can explore the description, ratings,
+
+10
+00:00:30,728 --> 00:00:32,789
+and reader feedback before deciding.
+
+11
+00:00:33,457 --> 00:00:35,290
+One click adds it to her bag.
+
+12
+00:00:35,290 --> 00:00:40,537
+Applying the FOLIO10 reader discount takes a moment, and checkout is just as quick.
+
+13
+00:00:42,573 --> 00:00:44,753
+Her details are already filled in.
+
+14
+00:00:44,753 --> 00:00:48,280
+Card fields stay in the browser — never sent or stored.
+
+15
+00:00:48,280 --> 00:00:50,781
+The moment she pays, the ebook is hers.
+
+16
+00:00:51,407 --> 00:00:53,813
+The confirmation leads straight to her library,
+
+17
+00:00:53,813 --> 00:00:56,783
+where every book she owns is ready to read in the browser.
+
+18
+00:00:57,457 --> 00:01:02,065
+Inside the reader, she can fit the page, zoom in, or jump to any page.
+
+19
+00:01:02,065 --> 00:01:07,528
+Full-text search finds ideas in seconds, bookmarks save important pages, and clean,
+
+20
+00:01:07,528 --> 00:01:10,753
+continuous scrolling makes long reads effortless.
+
+21
+00:01:11,357 --> 00:01:13,366
+Her place is saved automatically.
+
+22
+00:01:13,366 --> 00:01:17,141
+Back in the library, she can pick up right where she left off.
+
+23
+00:01:19,757 --> 00:01:24,906
+Back on the home page, “Recommended for you” blends Nora's preferences, shelf activity,
+
+24
+00:01:24,906 --> 00:01:27,629
+ratings, and orders into a personal shortlist.
+
+25
+00:01:28,307 --> 00:01:32,610
+She adds two subjects and a favorite author to her reading preferences.
+
+26
+00:01:32,610 --> 00:01:36,731
+Saving updates her shelf on the spot — no page reload, no guesswork.
+
+27
+00:01:37,390 --> 00:01:42,815
+Returning home, the shelf has re-ranked: fluid power technology now sits near the top,
+
+28
+00:01:42,815 --> 00:01:44,518
+matching her new interests.
+
+29
+00:01:45,173 --> 00:01:49,604
+And every recommendation comes with a clear explanation — the subject, the author,
+
+30
+00:01:49,604 --> 00:01:53,117
+or the book it resembles — so she always knows why it was chosen.
+
+31
+00:01:55,740 --> 00:01:58,611
+Now suppose she isn't sure which book she needs.
+
+32
+00:01:58,611 --> 00:02:03,695
+She asks in plain language: how do we reuse materials and cut waste in manufacturing?
+
+33
+00:02:03,695 --> 00:02:07,284
+Semantic search understands the meaning behind the question.
+
+34
+00:02:08,007 --> 00:02:12,272
+Her question is embedded and matched against the library with pgvector,
+
+35
+00:02:12,272 --> 00:02:13,894
+ranking books by relevance.
+
+36
+00:02:13,894 --> 00:02:18,759
+Circular economy research rises straight to the top — no exact keywords required.
+
+37
+00:02:21,373 --> 00:02:23,528
+Trust starts with honest feedback.
+
+38
+00:02:23,528 --> 00:02:27,332
+On the book page, Nora rates it and shares what she learned.
+
+39
+00:02:27,332 --> 00:02:30,565
+A headline and a few honest lines are all it takes.
+
+40
+00:02:31,273 --> 00:02:37,190
+Ketaby's moderation pipeline screens every review for spam, threats, toxicity, and context.
+
+41
+00:02:37,190 --> 00:02:42,457
+Clear feedback publishes instantly, while anything uncertain is held for a human.
+
+42
+00:02:43,023 --> 00:02:47,307
+When a human decision is needed, it waits in the staff-only admin console.
+
+43
+00:02:47,307 --> 00:02:52,575
+The dashboard gives a live pulse on orders, revenue, catalogue health, and pending reviews.
+
+44
+00:02:53,190 --> 00:02:58,197
+In the review queue, the AI's note explains why an item was held: spam detected.
+
+45
+00:02:58,197 --> 00:03:00,451
+A moderator rejects it in one click.
+
+46
+00:03:00,451 --> 00:03:04,206
+The storefront updates instantly, and the action is audited.
+
+47
+00:03:05,457 --> 00:03:08,162
+The same console runs daily operations.
+
+48
+00:03:08,162 --> 00:03:13,710
+Open the newest order, mark it fulfilled, and manage books, pricing, and stock —
+
+49
+00:03:13,710 --> 00:03:14,889
+all in one place.
+
+50
+00:03:15,767 --> 00:03:19,649
+From first click to final page, from discovery to trust —
+
+51
+00:03:19,649 --> 00:03:22,986
+Ketaby brings the whole reading journey together.
+
+52
+00:03:22,986 --> 00:03:23,803
+Open access.
+
+53
+00:03:23,803 --> 00:03:24,621
+Hand-picked.
+
+54
+00:03:24,621 --> 00:03:26,255
+Built for curious minds.

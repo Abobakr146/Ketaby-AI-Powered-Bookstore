@@ -38,11 +38,67 @@ def books_with_reader_assets(book_ids):
     )
 
 
-def grant_for_order(order):
-    """Grant entitlements for a signed-in order's reader-enabled line items.
+def _link_entitlement_assets(entitlement, assets, book_id):
+    """Attach `assets` to `entitlement` without duplicating existing links."""
+    if not assets:
+        return 0
+    existing_ids = set(
+        EntitlementAsset.objects.filter(entitlement=entitlement).values_list(
+            "asset_id", flat=True
+        )
+    )
+    links = [
+        EntitlementAsset(entitlement=entitlement, asset=asset, book_id=book_id)
+        for asset in assets
+        if asset.pk not in existing_ids
+    ]
+    if links:
+        EntitlementAsset.objects.bulk_create(links, ignore_conflicts=True)
+    return len(links)
 
-    Idempotent: an order item already linked to an entitlement is skipped.
-    Captures the currently active PDF assets at grant time.
+
+def link_asset_to_unlinked_entitlements(asset):
+    """Attach a newly registered asset to purchases that had no file yet.
+
+    Entitlements already linked to an older asset keep that captured version;
+    only unlinked (pre-order/pre-import) entitlements gain the newly added file.
+    """
+    if asset is None or asset.format != DigitalAsset.Format.PDF:
+        return 0
+    entitlements = list(
+        Entitlement.objects.filter(
+            book_id=asset.book_id,
+            status__in=(Entitlement.Status.PENDING, Entitlement.Status.ACTIVE),
+            assets__isnull=True,
+        )
+        .distinct()
+        .order_by("pk")
+    )
+    if not entitlements:
+        return 0
+    EntitlementAsset.objects.bulk_create(
+        [
+            EntitlementAsset(
+                entitlement=entitlement,
+                asset=asset,
+                book_id=asset.book_id,
+            )
+            for entitlement in entitlements
+        ]
+    )
+    return len(entitlements)
+
+
+def grant_for_order(order):
+    """Grant entitlements for a signed-in order's digital line items.
+
+    Ebook purchases always receive an entitlement so they appear in the user's
+    library immediately, even if the PDF asset has not been registered yet
+    (the asset is linked when it is added later). Legacy physical books still
+    only get an entitlement when they carry a reader asset.
+
+    Idempotent: an order item already linked to an entitlement is kept, and an
+    unlinked entitlement is backfilled with newly available assets.
     """
     if not order.user_id:
         return []
@@ -58,11 +114,12 @@ def grant_for_order(order):
     if not items:
         return []
 
-    existing = set(
-        Entitlement.objects.filter(order_item_id__in=[i.pk for i in items]).values_list(
-            "order_item_id", flat=True
+    existing = {
+        entitlement.order_item_id: entitlement
+        for entitlement in Entitlement.objects.filter(
+            order_item_id__in=[i.pk for i in items]
         )
-    )
+    }
     assets_by_book = reader_assets_for_books(
         {item.book_id for item in items if item.book_id is not None}
     )
@@ -70,10 +127,17 @@ def grant_for_order(order):
     granted = []
 
     for item in items:
-        if item.pk in existing or item.book_id is None:
+        if item.book_id is None:
             continue
         assets = assets_by_book.get(item.book_id) or []
-        if not assets:
+        current = existing.get(item.pk)
+        if current is not None:
+            has_links = EntitlementAsset.objects.filter(entitlement=current).exists()
+            if not has_links and assets:
+                _link_entitlement_assets(current, assets, item.book_id)
+            continue
+        book = item.book
+        if not assets and (book is None or not book.is_ebook):
             continue
         entitlement = Entitlement.objects.create(
             user_id=order.user_id,
@@ -83,16 +147,7 @@ def grant_for_order(order):
             status=target_status,
             granted_at=now if target_status == Entitlement.Status.ACTIVE else None,
         )
-        EntitlementAsset.objects.bulk_create(
-            [
-                EntitlementAsset(
-                    entitlement=entitlement,
-                    asset=asset,
-                    book_id=item.book_id,
-                )
-                for asset in assets
-            ]
-        )
+        _link_entitlement_assets(entitlement, assets, item.book_id)
         granted.append(entitlement)
     return granted
 

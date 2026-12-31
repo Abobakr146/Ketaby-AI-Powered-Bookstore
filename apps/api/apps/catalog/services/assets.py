@@ -97,4 +97,11 @@ def register_pdf_asset(book, file_name, client, *, metadata=None):
             is_active=True,
             position=max_position + 1,
         )
+        # Purchases made before the file existed still belong in the library:
+        # attach the newly registered file to those unlinked entitlements.
+        from apps.library.services.entitlements import (
+            link_asset_to_unlinked_entitlements,
+        )
+
+        link_asset_to_unlinked_entitlements(asset)
     return asset, True

@@ -34,14 +34,14 @@ export default function ConciergePage() {
         <div>
           <div className="inline-flex items-center gap-2.5 eyebrow text-[#2F4A3C] mb-3">
             <Sparkles className="w-3.5 h-3.5 fill-[#2F4A3C]" />
-            <span>Meet your research concierge</span>
+            <span>Meet Book Finder</span>
           </div>
           <h1 className="font-serif text-[38px] sm:text-[48px] font-semibold tracking-[-0.02em] leading-[1.06]">
             Describe a topic, method, or field.
           </h1>
           <p className="reading-text text-[17px] text-[#5A5347] mt-3 max-w-[560px] leading-[1.6]">
-            Tell Folio what you&apos;re researching and we&apos;ll shortlist the closest
-            open-access titles from our catalogue.
+            Tell Book Finder what you&apos;re researching and we&apos;ll find the
+            closest open-access books for you.
           </p>
         </div>
 
@@ -53,7 +53,7 @@ export default function ConciergePage() {
                 id: 'm1',
                 role: 'assistant',
                 text:
-                  "A fresh conversation. Tell me a field, method, or research problem — thermal modelling, additive manufacturing, AI in production, circular economy — and I will shortlist the closest titles.",
+                  "A fresh conversation. Tell me a field, method, or problem — thermal modelling, additive manufacturing, AI in production, circular economy — and I will find the closest books.",
                 books: [],
               },
             ])
@@ -67,7 +67,7 @@ export default function ConciergePage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-9 items-start">
         <aside className="lg:col-span-4 space-y-5">
           <div className="bg-[#FCFAF5] rounded-[6px] border border-[#DBD1BF] p-6 space-y-4">
-            <div className="eyebrow text-[#2F4A3C]">Try asking Folio</div>
+            <div className="eyebrow text-[#2F4A3C]">Try asking Book Finder</div>
             <div className="space-y-2.5">
               {prompts.map((prompt) => (
                 <button
@@ -85,7 +85,7 @@ export default function ConciergePage() {
 
           <div className="bg-[#EDE5D6] rounded-[6px] border border-[#DBD1BF] p-6 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-serif text-[17px] font-semibold">Your research DNA</span>
+              <span className="font-serif text-[17px] font-semibold">Your reading interests</span>
               <button
                 type="button"
                 onClick={() => navigateTo(user ? 'shelf' : 'signin')}
@@ -105,8 +105,8 @@ export default function ConciergePage() {
             ) : (
               <p className="reading-text text-[15px] text-[#5A5347]">
                 {user
-                  ? 'Track a few titles on your shelf and your research DNA will appear here.'
-                  : 'Sign in and track some titles to build your research DNA.'}
+                  ? 'Track a few books on your shelf and your interests will appear here.'
+                  : 'Sign in and track some books to see your reading interests.'}
               </p>
             )}
           </div>

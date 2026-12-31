@@ -5,7 +5,7 @@ import Logo from './Logo.jsx';
 
 const NAV_ITEMS = [
   { key: 'discover', label: 'Discover' },
-  { key: 'concierge', label: 'Concierge' },
+  { key: 'concierge', label: 'Book Finder' },
 ];
 
 export default function Header() {
@@ -45,13 +45,13 @@ export default function Header() {
           </span>
         </button>
 
-        <nav className="hidden md:flex items-center gap-9 text-[13px] font-medium tracking-wide text-[#5A5347]">
+        <nav className="hidden md:flex items-center gap-5 lg:gap-8 text-[13px] font-medium tracking-wide text-[#5A5347]">
           {NAV_ITEMS.map((item) => (
             <button
               key={item.key}
               type="button"
               onClick={() => navigateTo(item.key)}
-              className={navLinkClass(page === item.key)}
+              className={`whitespace-nowrap ${navLinkClass(page === item.key)}`}
             >
               {item.label}
             </button>
@@ -59,14 +59,14 @@ export default function Header() {
           <button
             type="button"
             onClick={() => scrollToHomeSection('shelves')}
-            className="hover:text-[#2F4A3C] transition-colors cursor-pointer"
+            className="whitespace-nowrap hover:text-[#2F4A3C] transition-colors cursor-pointer"
           >
             Bookshelves
           </button>
           <button
             type="button"
             onClick={() => scrollToHomeSection('journal')}
-            className="hover:text-[#2F4A3C] transition-colors cursor-pointer"
+            className="whitespace-nowrap hover:text-[#2F4A3C] transition-colors cursor-pointer"
           >
             The journal
           </button>
@@ -144,7 +144,7 @@ export default function Header() {
         <div className="md:hidden border-t border-[#DBD1BF] bg-[#F5F0E6] px-5 py-4 flex flex-col gap-3 text-[15px] font-medium">
           {[
             { label: 'Discover', action: () => navigateTo('discover') },
-            { label: 'Concierge', action: () => navigateTo('concierge') },
+            { label: 'Book Finder', action: () => navigateTo('concierge') },
             { label: 'Bookshelves', action: () => scrollToHomeSection('shelves') },
             { label: 'The journal', action: () => scrollToHomeSection('journal') },
             ...(isSignedIn

@@ -64,22 +64,26 @@ class CartQueries:
 
 
 def _set_quantity(cart, book, quantity):
-    """Set the cart line for `book` to `quantity`, enforcing the stock cap.
+    """Set the cart line for `book` to `quantity`.
 
-    `quantity <= 0` removes the line. Returns the (possibly updated) item.
+    Ebooks are one personal licence per book and are never stock-limited.
+    Physical formats keep the stock cap. `quantity <= 0` removes the line.
     """
-    stock = book.stock if book.stock is not None else 0
-    if quantity > stock:
-        raise GraphQLError(
-            f"Only {stock} left of '{book.title}'."
-            if stock > 0
-            else f"'{book.title}' is out of stock."
-        )
     item = CartItem.objects.filter(cart=cart, book=book).first()
     if quantity <= 0:
         if item:
             item.delete()
         return None
+    if book.is_ebook:
+        quantity = 1
+    else:
+        stock = book.stock if book.stock is not None else 0
+        if quantity > stock:
+            raise GraphQLError(
+                f"Only {stock} left of '{book.title}'."
+                if stock > 0
+                else f"'{book.title}' is out of stock."
+            )
     if item:
         item.quantity = quantity
         item.save(update_fields=["quantity"])
@@ -181,8 +185,9 @@ class CartMerge(graphene.Mutation):
             existing = CartItem.objects.filter(cart=cart, book=book).first()
             current = existing.quantity if existing else 0
             target = current + max(1, int(item["quantity"]))
-            stock = book.stock if book.stock is not None else 0
-            target = min(target, stock)  # cap at stock, silently
+            if not book.is_ebook:
+                stock = book.stock if book.stock is not None else 0
+                target = min(target, stock)  # cap at stock, silently
             _set_quantity(cart, book, target)
         return CartMerge(cart=cart)
 

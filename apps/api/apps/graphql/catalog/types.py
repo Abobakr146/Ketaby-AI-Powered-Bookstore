@@ -178,6 +178,7 @@ def public_book_metadata(meta):
 
 
 class ReaderAccessType(graphene.ObjectType):
+    owned = graphene.Boolean(required=True)
     can_read = graphene.Boolean(required=True)
     can_download = graphene.Boolean(required=True)
     has_pdf = graphene.Boolean(required=True)
@@ -201,6 +202,7 @@ class BookType(DjangoObjectType):
             self._reader_access_cache = cache
         data = cache[self.pk]
         return ReaderAccessType(
+            owned=data["owned"],
             can_read=data["can_read"],
             can_download=data["can_download"],
             has_pdf=data["has_pdf"],

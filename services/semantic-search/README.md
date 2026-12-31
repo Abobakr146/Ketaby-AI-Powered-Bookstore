@@ -1,6 +1,6 @@
 # Semantic search service
 
-Standalone optional service inside the Ketaby monorepo (`services/semantic-search/`). It is not wired into `apps/api` yet; the storefront concierge uses keyword scoring over the loaded catalogue (`apps/web/src/services/recommend.js`).
+Standalone optional service inside the Ketaby monorepo (`services/semantic-search/`). It is wired into `apps/api` through the GraphQL `semanticSearch` query (`apps/api/apps/catalog/services/semantic_search.py`) and powers the storefront Discover search and Book Finder. If the service/dependencies are unavailable, the storefront falls back to keyword scoring (`apps/web/src/services/recommend.js`).
 
 
 A standalone Python module that finds the books most relevant to a natural-language query. It is part of the Ketaby project and is designed to be imported by other modules.
@@ -11,7 +11,7 @@ Given a text query, the module:
 
 1. Converts the query into an embedding with `sentence-transformers/all-MiniLM-L6-v2`.
 2. Compares it, using cosine similarity, with the book chunk embeddings that are **already stored** in Supabase (PostgreSQL with pgvector).
-3. Returns the best matching chunk from each book, ranked by similarity.
+3. Scores each book by the average similarity of its 15 most similar chunks, drops books below the similarity threshold (default `0.30`), and ranks the rest by that average.
 
 ### Important: stored embeddings
 
@@ -117,13 +117,18 @@ print(results[["book_id", "book_name", "similarity"]])
 ### Function signature
 
 ```python
-semantic_search(query: str, top_k: int = 5) -> pd.DataFrame
+semantic_search(
+    query: str,
+    top_k: int = 5,
+    similarity_threshold: float = 0.30,
+) -> pd.DataFrame
 ```
 
 | Parameter | Description |
 |---|---|
 | `query` | The search text. |
 | `top_k` | Maximum number of books to return (default 5). |
+| `similarity_threshold` | Minimum average similarity for a book to be returned (default 0.30). |
 
 ### Returned DataFrame
 
@@ -139,20 +144,20 @@ Rows are ordered by `similarity`, highest first. Each row is a different book.
 
 ## How the search works
 
-- **Model:** `sentence-transformers/all-MiniLM-L6-v2`, loaded once when the package is first imported. The query embedding is normalized (`normalize_embeddings=True`).
+- **Model:** `sentence-transformers/all-MiniLM-L6-v2`, loaded lazily once on the first search. The query embedding is normalized (`normalize_embeddings=True`).
 - **Data:** `vector_schema.book_vectors` (column `embedding_minilm`, `vector(384)`), joined to `public.books` on `book_id`.
-- **Ranking:** the single best chunk per book is selected with `DISTINCT ON (book_id)` using cosine distance (`<=>`). Books are then ordered by that chunk's similarity.
-- **Connection:** SQLAlchemy with the `psycopg` (v3) driver, `prepare_threshold=None` and `pool_pre_ping=True`. One engine is shared across calls.
+- **Ranking:** every chunk is scored by cosine similarity (`<=>`), the top 15 chunks per book are averaged (or all chunks if fewer than 15), books below `similarity_threshold` are excluded, and the best matching chunk is returned as evidence. In the API, Arabic queries are translated to English before embedding.
+- **Connection:** SQLAlchemy with the `psycopg` (v3) driver, `prepare_threshold=None` and `pool_pre_ping=True`. One engine is shared across calls. `SEMANTIC_SEARCH_DATABASE_URL`, `SUPABASE_DATABASE_URL`, or `DATABASE_URL` is used (in that order); IPv6-only Supabase direct hosts fall back to the Supavisor pooler automatically.
 
 ## Known limitations
 
 These are documented rather than changed:
 
 - **One row per book.** The database currently holds 10 books, so at most 10 rows are returned, even if `top_k` is larger.
-- **No score threshold.** Queries unrelated to the books still return results, with low similarity scores.
-- **No input validation.** An empty query or an invalid `top_k` is not checked.
+- **Threshold trade-off.** Queries unrelated to the books are filtered out by the similarity threshold, but a valid query with unusually low lexical overlap can also return few/zero results; the storefront falls back to keyword matching when the semantic API is unavailable.
+- **Validation at the API boundary.** Empty queries, limits, and thresholds are validated in the Django bridge rather than in this standalone function.
 - **Long chunks.** MiniLM reads at most 256 tokens, so the stored embeddings likely represent only the beginning of each chunk.
-- **Startup time.** Importing the package loads the model, which takes time and needs internet access on the first run.
+- **Startup time.** The first search loads the model, which takes time and needs internet access on the first run.
 - **No timeout or read-only mode.** The code does not set a query timeout or a read-only transaction. It issues only `SELECT` statements.
 
 ## Troubleshooting

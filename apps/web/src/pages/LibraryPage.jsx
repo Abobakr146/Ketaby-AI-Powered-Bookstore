@@ -19,8 +19,11 @@ function LibraryCover({ book, onOpen }) {
     <button
       type="button"
       onClick={onOpen}
+      disabled={!onOpen}
       aria-label={`Read ${book.title}`}
-      className="relative block h-[152px] w-[104px] shrink-0 overflow-hidden rounded-l-[1px] rounded-r-[4px] border border-[#26231D]/25 bg-[#EDE5D6] shadow-book-sm transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer"
+      className={`relative block h-[152px] w-[104px] shrink-0 overflow-hidden rounded-l-[1px] rounded-r-[4px] border border-[#26231D]/25 bg-[#EDE5D6] shadow-book-sm transition-transform duration-200 ${
+        onOpen ? 'hover:-translate-y-0.5 cursor-pointer' : 'cursor-default'
+      }`}
     >
       {showImage ? (
         <img
@@ -62,6 +65,7 @@ function normalizeEntry(entry) {
     ...entry,
     progress,
     bps,
+    ready: Boolean(entry.assetId),
     finished,
     reading,
     unread: !progress,
@@ -244,7 +248,7 @@ export default function LibraryPage() {
           </div>
           <h2 className="font-serif text-[28px] font-semibold">Your library is waiting</h2>
           <p className="reading-text mx-auto max-w-[420px] text-[16.5px] leading-relaxed text-[#5A5347]">
-            Books you buy with an in-browser PDF edition will appear here, ready to read whenever you are.
+            Every ebook you buy appears here instantly, ready to read in the browser whenever you are.
           </p>
           <button
             type="button"
@@ -308,31 +312,38 @@ export default function LibraryPage() {
           ) : (
             <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
               {visibleEntries.map((entry) => {
-                const { book, progress, finished, reading, unread, percent } = entry;
+                const { book, progress, finished, reading, unread, percent, ready } = entry;
                 const authors = (book.author || []).map((author) => author.name).filter(Boolean);
                 const authorLine = authors.length > 0 ? authors.join(', ') : 'Unknown author';
-                const actionLabel = finished
-                  ? 'Read again'
-                  : reading
-                    ? 'Continue reading'
-                    : 'Start reading';
-                const statusLabel = finished
-                  ? 'Finished'
-                  : reading
-                    ? `Page ${progress?.page || 1} · ${percent}%`
-                    : 'Not started';
+                const actionLabel = !ready
+                  ? 'Preparing edition'
+                  : finished
+                    ? 'Read again'
+                    : reading
+                      ? 'Continue reading'
+                      : 'Start reading';
+                const statusLabel = !ready
+                  ? 'Preparing'
+                  : finished
+                    ? 'Finished'
+                    : reading
+                      ? `Page ${progress?.page || 1} · ${percent}%`
+                      : 'Not started';
                 const inCatalog = Boolean(booksById[book.id]);
                 return (
                   <article
                     key={book.id}
                     className="flex gap-5 rounded-[6px] border border-[#DBD1BF] bg-[#FCFAF5] p-5 transition-colors hover:border-[#2F4A3C]/45"
                   >
-                    <LibraryCover book={book} onOpen={() => openReader(book.id)} />
+                    <LibraryCover
+                      book={book}
+                      onOpen={ready ? () => openReader(book.id) : undefined}
+                    />
                     <div className="flex min-w-0 flex-1 flex-col">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="eyebrow mb-1.5 text-[9px] text-[#8A8072]">
-                            Owned · PDF edition
+                            Owned · Ebook
                           </div>
                           <h2 className="font-serif text-[21px] font-semibold leading-[1.18] tracking-[-0.01em] text-[#26231D]">
                             {book.title}
@@ -360,7 +371,11 @@ export default function LibraryPage() {
                       </div>
 
                       <div className="mt-auto space-y-3 pt-4">
-                        {unread ? (
+                        {!ready ? (
+                          <p className="text-[12.5px] text-[#8A8072]">
+                            Your purchase is saved — the edition is being prepared for the reader.
+                          </p>
+                        ) : unread ? (
                           <p className="text-[12.5px] text-[#8A8072]">
                             Ready when you are — opens in the Ketaby reader.
                           </p>
@@ -383,7 +398,8 @@ export default function LibraryPage() {
                           <button
                             type="button"
                             onClick={() => openReader(book.id)}
-                            className={primaryButton}
+                            disabled={!ready}
+                            className={`${primaryButton} disabled:cursor-not-allowed disabled:opacity-60`}
                           >
                             <BookOpen className="h-3.5 w-3.5" />
                             <span>{actionLabel}</span>

@@ -89,10 +89,11 @@ export default function SignInPage() {
           <div>
             <div className="eyebrow text-[#2F4A3C] mb-3">Your next chapter starts here</div>
             <h1 className="font-serif text-[40px] sm:text-[48px] font-semibold tracking-[-0.02em] leading-[1.05]">
-              {signInMode === 'signin' ? 'Good to have you back.' : 'Create your shelf.'}
+              {signInMode === 'signin' ? 'Good to have you back.' : 'Create your library.'}
             </h1>
             <p className="reading-text text-[17px] text-[#5A5347] mt-4 leading-[1.65]">
-              Your shelves, your notes, your next great read. All right where you left them.
+              Every ebook you buy lives in your library — with your reading place, notes,
+              and next great read all right where you left them.
             </p>
           </div>
 
@@ -205,7 +206,7 @@ export default function SignInPage() {
                 Keep your references in one place.
               </h2>
               <p className="reading-text text-[16px] text-[#3D372E] mt-2.5">
-                Open access. Curated by subject.
+                Open access. Sorted by subject.
               </p>
             </div>
 

@@ -107,7 +107,7 @@ const BOOK_FIELDS = `
   averageRating totalReviews
   ratingSummary { average total distribution }
   coverUrl metaData
-  readerAccess { canRead canDownload hasPdf progressPage progressBps }
+  readerAccess { owned canRead canDownload hasPdf progressPage progressBps }
   author { id name about }
   publisher { id name }
   language { code name }
@@ -135,6 +135,19 @@ export async function fetchBook(id) {
     { id }
   );
   return data.book;
+}
+
+// Semantic search over the pgvector book-chunk embeddings. Results come back
+// already ranked by relevance (best match first); the server only returns
+// published catalog books.
+export async function semanticSearchBooks(query, limit = 20) {
+  const data = await graphql(
+    `query ($query: String!, $limit: Int) {
+       semanticSearch(query: $query, limit: $limit) { ${BOOK_FIELDS} }
+     }`,
+    { query, limit }
+  );
+  return data.semanticSearch || [];
 }
 
 // --- Recommendations & personalized previews (recommendation-system and
@@ -360,7 +373,7 @@ const ORDER_ITEM_FIELDS = `
   id quantity unitPrice
   book {
     id title slug coverUrl price
-    readerAccess { canRead canDownload hasPdf progressPage progressBps }
+    readerAccess { owned canRead canDownload hasPdf progressPage progressBps }
   }
 `;
 const ORDER_FIELDS = `

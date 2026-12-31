@@ -26,13 +26,17 @@ class InvalidOrderTransition(ValueError):
     """Raised when an order cannot move to the requested status."""
 
 
-def transition_order(order, target_status, *, request=None, reason="", log=True):
+def transition_order(
+    order, target_status, *, request=None, reason="", log=True, warnings=None
+):
     """Move `order` to `target_status` and restore stock on cancellation.
 
     Returns the updated Order. `request` (when supplied by the admin) is used
-    to emit a django_admin_log entry and to warn about line items whose book
-    has been deleted. `log=False` lets callers that already emit an admin log
-    entry (e.g. ModelAdmin.save_model) skip the extra record.
+    to emit a django_admin_log entry and (for legacy admin callers that do not
+    pass `warnings`) to warn about line items whose book has been deleted.
+    `warnings`, when a list is supplied, receives those messages instead of
+    django.contrib.messages so JSON APIs can surface them. `log=False` lets
+    callers that already emit an admin log entry skip the extra record.
     """
     if target_status not in Order.Status.values:
         raise InvalidOrderTransition(f"Unknown order status: {target_status!r}")
@@ -53,7 +57,7 @@ def transition_order(order, target_status, *, request=None, reason="", log=True)
         locked.save(update_fields=["status", "updated_at"])
 
         if target_status == Order.Status.CANCELLED:
-            _restore_stock(locked, request=request)
+            _restore_stock(locked, request=request, warnings=warnings)
             from apps.library.services.entitlements import revoke_for_order
 
             revoke_for_order(locked, reason=reason or f"Order #{locked.pk} cancelled")
@@ -89,12 +93,17 @@ def transition_order(order, target_status, *, request=None, reason="", log=True)
     return locked
 
 
-def _restore_stock(order, *, request=None):
-    """Add each line item's quantity back to its book, skipping deleted books."""
+def _restore_stock(order, *, request=None, warnings=None):
+    """Add each physical line item's quantity back, skipping deleted books.
+
+    Ebooks are digital licences with no stock reservation, so they are skipped.
+    """
     missing_lines = 0
-    for item in order.items.all():
+    for item in order.items.select_related("book"):
         if item.book_id is None:
             missing_lines += 1
+            continue
+        if item.book is not None and item.book.is_ebook:
             continue
         # F() avoids a read-modify-write race with concurrent checkout.
         updated = Book.objects.filter(pk=item.book_id).update(
@@ -103,10 +112,13 @@ def _restore_stock(order, *, request=None):
         if not updated:
             missing_lines += 1
 
-    if missing_lines and request is not None:
-        messages.warning(
-            request,
-            f"Order #{order.pk}: skipped restock for {missing_lines} line item(s) "
-            "whose book no longer exists.",
-            fail_silently=True,
-        )
+    if not missing_lines:
+        return
+    text = (
+        f"Order #{order.pk}: skipped restock for {missing_lines} line item(s) "
+        "whose book no longer exists."
+    )
+    if warnings is not None:
+        warnings.append(text)
+    elif request is not None:
+        messages.warning(request, text, fail_silently=True)
