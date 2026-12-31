@@ -25,17 +25,17 @@
 
 from typing import Dict, List
 
-from config.recommendation_config import RecommendationConfig
+from ..config.recommendation_config import RecommendationConfig
 from ai_features.schemas.book import Book
 from ai_features.schemas.enums import RecommendationReasonType
 from ai_features.schemas.interaction import Interaction
 from ai_features.schemas.recommendation import RecommendationReason
 from ai_features.schemas.user import User
 #from scoring.behavioral import get_behavioral_evidence
-from scoring.final_score import ScoreBreakdown
+from ..scoring.final_score import ScoreBreakdown
 #from scoring.preference import get_matched_goal, get_preference_contributions
-from scoring.similarity_methods.metadata_similarity import get_matched_items
-from scoring.top_rated import calculate_top_rated_score
+from ..scoring.similarity_methods.metadata_similarity import get_matched_items
+from ..scoring.top_rated import calculate_top_rated_score
 
 
 def _preference_reasons(

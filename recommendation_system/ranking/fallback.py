@@ -30,12 +30,12 @@
 import random
 from typing import List, Optional, Set, Tuple
 
-from config.recommendation_config import RecommendationConfig
-from ranking.list_composition import split_personalized_and_exploration
-from ranking.mmr import apply_mmr
+from ..config.recommendation_config import RecommendationConfig
+from .list_composition import split_personalized_and_exploration
+from .mmr import apply_mmr
 from ai_features.schemas.book import Book
 from ai_features.schemas.recommendation import RankedBook
-from scoring.top_rated import calculate_top_rated_score
+from ..scoring.top_rated import calculate_top_rated_score
 
 
 def _fill_with_fallback(
@@ -51,28 +51,11 @@ def _fill_with_fallback(
     # they can't be ranked here, they're left for tier 3.
     scored = [(book, score) for book, score in scored if score is not None]
 
-    #####new
-    # BEFORE MMR: show candidates sorted by their top-rated score
-    before_mmr = sorted(scored, key=lambda item: item[1], reverse=True)
-
-    print("\n========== FALLBACK BEFORE MMR ==========")
-    for book, score in before_mmr:
-          print(f"Book ID: {book.book_id} | Score: {score}")
-    #######
-
     diversified = apply_mmr(scored, slots, config)
-    #return [RankedBook(book=book, score=score, source="fallback") for book, score in diversified] # old
-
-    ####new
-    print("\n========== FALLBACK AFTER MMR ==========")
-    for book, score in diversified:
-          print(f"Book ID: {book.book_id} | Score: {score}")
-
     return [
         RankedBook(book=book, score=score, source="fallback")
         for book, score in diversified
     ]
-    #######
 
 def _fill_with_random(
     used_ids: Set[str],

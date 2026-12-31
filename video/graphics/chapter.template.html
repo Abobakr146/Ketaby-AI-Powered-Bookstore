@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Ketaby — Chapter %%NUMBER%%</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    #stage { background: #1c2820; color: #f5f0e6; }
+    #glowA {
+      position: absolute; width: 1180px; height: 1180px; border-radius: 999px; left: -330px; top: -460px;
+      background: radial-gradient(circle, rgba(67, 102, 82, .72) 0%, rgba(30, 41, 34, 0) 68%);
+      filter: blur(4px);
+    }
+    #glowB {
+      position: absolute; width: 980px; height: 980px; border-radius: 999px; right: -260px; bottom: -480px;
+      background: radial-gradient(circle, rgba(216, 189, 138, .22) 0%, rgba(30, 41, 34, 0) 68%);
+    }
+    .ring {
+      position: absolute; border-radius: 999px; border: 1px solid rgba(216, 189, 138, .16); pointer-events: none;
+    }
+    #ring1 { width: 980px; height: 980px; right: -140px; top: -110px; }
+    #ring2 { width: 720px; height: 720px; right: -10px; top: 20px; border-color: rgba(245, 240, 230, .10); }
+    #ring3 { width: 1380px; height: 1380px; right: -340px; top: -300px; border-color: rgba(216, 189, 138, .08); }
+
+    .topbar {
+      position: absolute; left: 140px; right: 140px; top: 74px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 16px; }
+    .brand .name { font-family: 'Fraunces', serif; font-weight: 600; font-size: 36px; letter-spacing: -0.015em; color: #f5f0e6; }
+    .brand .divider { width: 1px; height: 26px; background: rgba(245, 240, 230, .24); margin: 0 8px; }
+    .brand .sub { font-size: 13px; font-weight: 600; letter-spacing: .19em; text-transform: uppercase; color: rgba(245, 240, 230, .62); }
+    .part { font-size: 15px; font-weight: 600; letter-spacing: .19em; text-transform: uppercase; color: #d8bd8a; display: flex; align-items: center; gap: 16px; }
+    .part .dot { width: 7px; height: 7px; border-radius: 99px; background: #d8bd8a; display: inline-block; }
+
+    #bigNum {
+      position: absolute; right: 64px; top: 140px;
+      font-family: 'Fraunces', serif; font-weight: 600; font-size: 600px; line-height: .9; letter-spacing: -0.055em;
+      color: rgba(216, 189, 138, .055);
+      -webkit-text-stroke: 2.5px rgba(216, 189, 138, .38);
+      user-select: none;
+    }
+    .content { position: absolute; left: 142px; top: 300px; width: 1320px; }
+    .tagrow { display: flex; align-items: center; gap: 22px; margin-bottom: 34px; }
+    .tagline { height: 2px; background: #d8bd8a; width: 0px; }
+    .tag { font-size: 17px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #d8bd8a; }
+    #title {
+      font-family: 'Fraunces', serif; font-weight: 600; font-size: 124px; line-height: 1.01; letter-spacing: -0.032em;
+      color: #f5f0e6;
+    }
+    #title em { font-style: italic; font-weight: 500; color: #d8bd8a; }
+    #subtitle {
+      margin-top: 36px; font-family: 'Newsreader', Georgia, serif; font-size: 32px; line-height: 1.45;
+      color: rgba(245, 240, 230, .72); max-width: 930px; letter-spacing: -0.005em;
+    }
+    .rule {
+      position: absolute; left: 142px; top: 840px; height: 1px; width: 1636px; background: rgba(245, 240, 230, .14);
+    }
+    .progress { position: absolute; left: 142px; right: 142px; bottom: 66px; display: flex; gap: 34px; }
+    .step { flex: 1; display: flex; flex-direction: column; gap: 11px; }
+    .step .bar { height: 3px; width: 100%; background: rgba(245, 240, 230, .16); position: relative; overflow: hidden; border-radius: 2px; }
+    .step .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: #d8bd8a; display: block; border-radius: 2px; }
+    .step .cap { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .step .num { font-family: 'Fraunces', serif; font-weight: 600; font-size: 21px; color: rgba(245, 240, 230, .5); letter-spacing: -0.01em; }
+    .step .label { font-size: 13px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: rgba(245, 240, 230, .46); }
+    .step.active .num { color: #d8bd8a; }
+    .step.active .label { color: #f5f0e6; }
+    .step.done .bar i { width: 100%; background: rgba(216, 189, 138, .55); }
+    .step.done .num { color: rgba(216, 189, 138, .75); }
+    .step.done .label { color: rgba(245, 240, 230, .65); }
+    #cornerMark { position: absolute; right: 140px; bottom: 168px; display: flex; align-items: center; gap: 14px; color: rgba(245, 240, 230, .3); font-size: 13px; letter-spacing: .18em; text-transform: uppercase; font-weight: 600; }
+    #cornerMark .line { width: 48px; height: 1px; background: rgba(245, 240, 230, .24); }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <div id="glowA"></div>
+    <div id="glowB"></div>
+    <div class="ring" id="ring1"></div>
+    <div class="ring" id="ring2"></div>
+    <div class="ring" id="ring3"></div>
+    <div class="grain"></div>
+    <div class="vignette"></div>
+
+    <div class="topbar" id="topbar">
+      <div class="brand">
+        <svg class="logo-mark" width="48" height="48" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+          <rect x="3" y="3" width="34" height="34" rx="5" fill="#2F4A3C" stroke="#0F1712" stroke-width="1.5"/>
+          <path d="M11 13.5c3-.9 6-.4 9 1.4 3-1.8 6-2.3 9-1.4v12.8c-3-.9-6-.4-9 1.4-3-1.8-6-2.3-9-1.4V13.5Z" fill="#F5F0E6" stroke="#0F1712" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M20 15v12.2" stroke="#2F4A3C" stroke-width="1.4" stroke-linecap="round"/>
+          <circle cx="30.5" cy="9.5" r="1.8" fill="#D8BD8A" stroke="#0F1712" stroke-width="1"/>
+        </svg>
+        <span class="name">Ketaby</span>
+        <span class="divider"></span>
+        <span class="sub">Product tour</span>
+      </div>
+      <div class="part"><span class="dot"></span><span>Chapter %%NUMBER%% / 04</span></div>
+    </div>
+
+    <div id="bigNum">%%NUMBER%%</div>
+
+    <div class="content">
+      <div class="tagrow"><span class="tagline" id="tagline"></span><span class="tag" id="tag">%%TAG%%</span></div>
+      <h1 id="title">%%TITLE%%</h1>
+      <p id="subtitle">%%SUBTITLE%%</p>
+    </div>
+
+    <div class="rule" id="rule"></div>
+    <div id="cornerMark"><span class="line"></span><span>%%TAG%%</span></div>
+
+    <div class="progress" id="progress">
+      %%STEPS%%
+    </div>
+  </div>
+
+  <script src="common.js"></script>
+  <script>
+    const DURATION = 2.5;
+    const ACTIVE = %%ACTIVE%%;
+    const $ = (id) => document.getElementById(id);
+    const steps = [...document.querySelectorAll('.step')];
+
+    window.renderAt = function (t) {
+      const { phase, easeOutCubic, easeOutQuint, easeInOutCubic, clamp } = window.G;
+
+      // Ambient glow drift
+      const drift = Math.sin(t * 0.9) * 22;
+      $('glowA').style.transform = `translate(${drift}px, ${drift * 0.35}px)`;
+      $('glowB').style.transform = `translate(${-drift * 0.6}px, ${-drift * 0.3}px)`;
+      $('ring1').style.transform = `rotate(${t * 3}deg)`;
+      $('ring2').style.transform = `rotate(${-t * 4}deg)`;
+
+      // Top bar
+      const top = easeOutCubic(phase(t, 0.02, 0.55));
+      $('topbar').style.opacity = top;
+      $('topbar').style.transform = `translateY(${(1 - top) * -14}px)`;
+
+      // Giant number
+      const num = easeOutQuint(phase(t, 0.02, 0.95));
+      $('bigNum').style.opacity = String(clamp(num * 1.1));
+      $('bigNum').style.transform = `translate3d(${(1 - num) * 110}px, 0, 0) scale(${1.045 - num * 0.045})`;
+
+      // Tag line + tag
+      const tag = easeOutCubic(phase(t, 0.12, 0.55));
+      $('tagline').style.width = `${tag * 68}px`;
+      $('tag').style.opacity = String(tag);
+      $('tag').style.transform = `translateX(${(1 - tag) * -14}px)`;
+
+      // Title masked reveal
+      const tp = easeOutQuint(phase(t, 0.18, 0.82));
+      const title = $('title');
+      title.style.clipPath = `inset(0 0 ${(1 - tp) * 100}% 0)`;
+      title.style.transform = `translate3d(0, ${(1 - tp) * 56}px, 0)`;
+
+      // Subtitle
+      const sp = easeOutCubic(phase(t, 0.46, 0.68));
+      $('subtitle').style.opacity = String(sp * 0.92);
+      $('subtitle').style.transform = `translate3d(0, ${(1 - sp) * 26}px, 0)`;
+
+      // Rule
+      const rp = easeInOutCubic(phase(t, 0.18, 0.95));
+      $('rule').style.width = `${rp * 1636}px`;
+      $('rule').style.opacity = String(0.25 + rp * 0.75);
+      $('cornerMark').style.opacity = String(easeOutCubic(phase(t, 0.65, 0.5)) * 0.9);
+
+      // Progress steps
+      steps.forEach((step, i) => {
+        const intro = easeOutCubic(phase(t, 0.28 + i * 0.07, 0.5));
+        step.style.opacity = String(0.25 + intro * 0.75);
+        step.style.transform = `translateY(${(1 - intro) * 14}px)`;
+        const bar = step.querySelector('.bar i');
+        if (i < ACTIVE) {
+          step.classList.add('done');
+          bar.style.width = '100%';
+        } else if (i === ACTIVE) {
+          step.classList.add('active');
+          // Fill the active segment across the full card duration.
+          const fill = clamp((t - 0.25) / (DURATION - 0.5));
+          bar.style.width = `${fill * 100}%`;
+        } else {
+          bar.style.width = '0%';
+        }
+      });
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+In the review queue, the AI's note explains why an item was held: spam detected. A moderator rejects it in one click. The storefront updates instantly, and the action is audited.

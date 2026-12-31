@@ -34,21 +34,21 @@ from ai_features.db.loaders import (  # noqa: E402
     load_states_from_db,
     load_users_from_db,
 )
-from retrieval.pgvector_retriever import PgVectorRetriever  # noqa: E402
-from eligibility import filter_eligible_books  # noqa: E402
+from recommendation_system.retrieval.pgvector_retriever import PgVectorRetriever  # noqa: E402
+from recommendation_system.eligibility import filter_eligible_books  # noqa: E402
 from ai_features.schemas.book import Book  # noqa: E402
 from ai_features.schemas.interaction import Interaction  # noqa: E402
 from ai_features.schemas.user_book_state import UserBookState  # noqa: E402
-from config.recommendation_config import RecommendationConfig  # noqa: E402
-from recommendation_engine import generate_recommendations  # noqa: E402
+from recommendation_system.config.recommendation_config import RecommendationConfig  # noqa: E402
+from recommendation_system.recommendation_engine import generate_recommendations  # noqa: E402
 from recommendation_system.retrieval.candidate_pool import (  # noqa: E402
     build_candidate_signals,
 )
-from scoring.final_score import calculate_score_breakdown  # noqa: E402
-from scoring.similarity_methods.semantic_similarity import (  # noqa: E402
+from recommendation_system.scoring.final_score import calculate_score_breakdown  # noqa: E402
+from recommendation_system.scoring.similarity_methods.semantic_similarity import (  # noqa: E402
     semantic_similarity,
 )
-from scoring.user_state import determine_user_state  # noqa: E402
+from recommendation_system.scoring.user_state import determine_user_state  # noqa: E402
 
 DEFAULT_LIMIT = 6
 RANDOM_SEED = 42

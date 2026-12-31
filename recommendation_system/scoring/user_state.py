@@ -19,7 +19,7 @@
 
 from typing import List, Literal
 
-from config.recommendation_config import RecommendationConfig
+from ..config.recommendation_config import RecommendationConfig
 from ai_features.schemas.enums import InteractionType
 from ai_features.schemas.interaction import Interaction
 

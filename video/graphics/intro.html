@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Ketaby — Product Tour Intro</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    .scene { position: absolute; inset: 0; overflow: hidden; isolation: isolate; }
+
+    /* ---------- Dark opener ---------- */
+    #dark { background: #1c2820; color: #f5f0e6; }
+    #darkGlowA { position: absolute; width: 1300px; height: 1300px; border-radius: 999px; left: -420px; top: -520px; background: radial-gradient(circle, rgba(69, 104, 84, .72) 0%, rgba(28, 40, 32, 0) 67%); }
+    #darkGlowB { position: absolute; width: 1100px; height: 1100px; border-radius: 999px; right: -300px; bottom: -480px; background: radial-gradient(circle, rgba(216, 189, 138, .24) 0%, rgba(28, 40, 32, 0) 68%); }
+    .dark-ring { position: absolute; border-radius: 999px; border: 1px solid rgba(216, 189, 138, .13); }
+    #dr1 { width: 1160px; height: 1160px; right: -120px; top: -160px; }
+    #dr2 { width: 840px; height: 840px; right: 40px; top: -20px; border-color: rgba(245, 240, 230, .08); }
+    #dr3 { width: 1500px; height: 1500px; right: -300px; top: -320px; border-color: rgba(216, 189, 138, .07); }
+
+    .topbar { position: absolute; left: 140px; right: 140px; top: 68px; display: flex; align-items: center; justify-content: space-between; z-index: 20; }
+    .brand { display: flex; align-items: center; gap: 16px; }
+    .brand .name { font-family: 'Fraunces', serif; font-weight: 600; font-size: 36px; letter-spacing: -0.015em; }
+    .pill { font-size: 13px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; padding: 10px 17px; border: 1px solid rgba(245, 240, 230, .22); border-radius: 99px; color: rgba(245, 240, 230, .7); }
+    .topbar .right { font-size: 14px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: #d8bd8a; }
+
+    #darkCopy { position: absolute; left: 140px; top: 206px; width: 960px; z-index: 10; }
+    .eyebrow-row { display: flex; align-items: center; gap: 20px; color: #d8bd8a; margin-bottom: 30px; }
+    .eyebrow-row .line { height: 2px; width: 62px; background: #d8bd8a; }
+    #heroTitle { font-family: 'Fraunces', serif; font-weight: 600; font-size: 112px; line-height: 1.015; letter-spacing: -0.032em; color: #f5f0e6; }
+    #heroTitle .ln { display: block; overflow: hidden; padding-bottom: 6px; }
+    #heroTitle .ln > span { display: inline-block; transform-origin: left bottom; }
+    #heroTitle em { font-style: italic; font-weight: 500; color: #d8bd8a; }
+    #heroLede { margin-top: 32px; font-family: 'Newsreader', Georgia, serif; font-size: 31px; line-height: 1.45; color: rgba(245, 240, 230, .72); max-width: 760px; letter-spacing: -0.004em; }
+    #heroChips { margin-top: 42px; display: flex; flex-wrap: wrap; gap: 12px; }
+    .chip { display: inline-flex; align-items: center; gap: 10px; padding: 10px 18px 10px 15px; border-radius: 99px; border: 1px solid rgba(245, 240, 230, .18); background: rgba(245, 240, 230, .045); font-size: 15px; font-weight: 500; color: rgba(245, 240, 230, .84); }
+    .chip i { width: 7px; height: 7px; border-radius: 99px; background: #d8bd8a; display: block; }
+
+    #covers { position: absolute; left: 990px; top: 96px; width: 900px; height: 930px; z-index: 8; }
+    .cover-wrap { position: absolute; will-change: transform, opacity; transform-origin: center center; }
+    .cover-wrap img { display: block; width: 100%; height: auto; border-radius: 3px 6px 6px 3px; box-shadow: 0 44px 74px -30px rgba(0, 0, 0, .72), 0 16px 30px -14px rgba(0, 0, 0, .5); }
+    .cover-wrap::after { content: ''; position: absolute; inset: 0 0 0 0; border-radius: 3px 6px 6px 3px; background: linear-gradient(90deg, rgba(0, 0, 0, .26) 0%, rgba(255, 255, 255, .08) 7%, rgba(255, 255, 255, 0) 18%); pointer-events: none; }
+    #c1 { left: 42px; top: 236px; width: 274px; z-index: 3; }
+    #c2 { left: 572px; top: 230px; width: 274px; z-index: 3; }
+    #c3 { left: 126px; top: 490px; width: 248px; z-index: 2; }
+    #c4 { left: 508px; top: 496px; width: 250px; z-index: 2; }
+    #c5 { left: 252px; top: 132px; width: 374px; z-index: 5; }
+    #darkFooter { position: absolute; left: 140px; bottom: 62px; display: flex; align-items: center; gap: 18px; font-size: 14px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: rgba(245, 240, 230, .45); z-index: 12; }
+    #darkFooter .bar { width: 82px; height: 1px; background: rgba(245, 240, 230, .26); }
+
+    /* ---------- Light chapter overview ---------- */
+    #light { background: var(--paper); color: var(--ink); clip-path: circle(0% at 73% 50%); }
+    #lightArc1 { position: absolute; width: 1060px; height: 1060px; border-radius: 999px; border: 1px solid rgba(47, 74, 60, .16); right: -130px; top: -70px; }
+    #lightArc2 { position: absolute; width: 760px; height: 760px; border-radius: 999px; border: 1px solid rgba(47, 74, 60, .12); right: 75px; top: 95px; }
+    #lightArc3 { position: absolute; width: 1440px; height: 1440px; border-radius: 999px; border: 1px solid rgba(47, 74, 60, .08); right: -300px; top: -250px; }
+    #lightBlob { position: absolute; right: 120px; top: 170px; width: 700px; height: 700px; border-radius: 999px; background: radial-gradient(circle, rgba(213, 222, 210, .95) 0%, rgba(245, 240, 230, 0) 68%); }
+    .brand.dark .name { color: var(--ink); }
+    .topbar .right.dark { color: var(--forest); }
+    #lightCopy { position: absolute; left: 140px; top: 198px; width: 1020px; }
+    #lightCopy .eyebrow-row { color: var(--forest); margin-bottom: 24px; }
+    #lightCopy .eyebrow-row .line { background: var(--forest); width: 58px; }
+    #lightTitle { font-family: 'Fraunces', serif; font-weight: 600; font-size: 110px; line-height: 1.0; letter-spacing: -0.032em; color: var(--ink); }
+    #lightTitle em { font-style: italic; font-weight: 500; color: var(--forest); }
+    #lightTitle .ln { display: block; overflow: hidden; padding-bottom: 5px; }
+    #lightTitle .ln > span { display: inline-block; }
+    #lightLede { margin-top: 24px; font-family: 'Newsreader', Georgia, serif; font-size: 27px; line-height: 1.45; color: var(--ink-soft); max-width: 760px; }
+    #list { margin-top: 36px; display: flex; flex-direction: column; gap: 0; width: 1050px; }
+    .row { display: flex; align-items: center; gap: 24px; padding: 17px 0; border-top: 1px solid rgba(38, 35, 29, .15); }
+    .row:last-child { border-bottom: 1px solid rgba(38, 35, 29, .15); }
+    .row .n { width: 56px; font-family: 'Fraunces', serif; font-weight: 600; font-size: 26px; color: var(--forest); letter-spacing: -0.01em; }
+    .row .t { font-family: 'Fraunces', serif; font-weight: 600; font-size: 31px; letter-spacing: -0.018em; color: var(--ink); width: 406px; flex: none; white-space: nowrap; }
+    .row .d { font-size: 19px; color: var(--ink-soft); letter-spacing: -0.005em; flex: 1; white-space: nowrap; }
+    .row .arrow { margin-left: auto; color: var(--forest); font-family: 'Fraunces', serif; font-size: 28px; }
+
+    #lightCovers { position: absolute; right: 136px; top: 214px; width: 600px; height: 700px; }
+    .lc { position: absolute; }
+    .lc img { display: block; width: 100%; border-radius: 3px 6px 6px 3px; box-shadow: 0 34px 54px -26px rgba(29, 34, 27, .5), 0 10px 20px -12px rgba(29, 34, 27, .3); }
+    .lc::after { content: ''; position: absolute; inset: 0; border-radius: 3px 6px 6px 3px; background: linear-gradient(90deg, rgba(0, 0, 0, .2) 0%, rgba(255, 255, 255, .1) 6%, rgba(255, 255, 255, 0) 16%); }
+    #lc1 { width: 296px; left: 20px; top: 70px; }
+    #lc2 { width: 274px; left: 300px; top: 42px; }
+    #lc3 { width: 270px; left: 132px; top: 386px; }
+    #lc4 { width: 256px; left: 352px; top: 352px; }
+    #lightFooter { position: absolute; left: 140px; bottom: 58px; font-size: 14px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-mute); display: flex; gap: 26px; align-items: center; }
+    #lightFooter .dot { width: 6px; height: 6px; border-radius: 99px; background: var(--forest); display: inline-block; margin-right: 10px; }
+
+    /* ---------- "Let's begin" reveal ---------- */
+    #begin { background: var(--paper); color: var(--ink); clip-path: circle(0% at 50% 50%); display: flex; align-items: center; justify-content: center; }
+    #beginArc1 { position: absolute; width: 920px; height: 920px; border-radius: 999px; border: 1px solid rgba(47, 74, 60, .15); left: 50%; top: 50%; transform: translate(-50%, -50%); }
+    #beginArc2 { position: absolute; width: 660px; height: 660px; border-radius: 999px; border: 1px solid rgba(47, 74, 60, .11); left: 50%; top: 50%; transform: translate(-50%, -50%); }
+    #beginArc3 { position: absolute; width: 1260px; height: 1260px; border-radius: 999px; border: 1px solid rgba(47, 74, 60, .07); left: 50%; top: 50%; transform: translate(-50%, -50%); }
+    #beginBlob { position: absolute; width: 900px; height: 900px; border-radius: 999px; left: 50%; top: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle, rgba(213, 222, 210, .72) 0%, rgba(245, 240, 230, 0) 68%); }
+    #beginContent { position: relative; z-index: 5; text-align: center; }
+    #beginContent .mark { display: flex; justify-content: center; margin-bottom: 30px; }
+    #beginEyebrow { color: var(--forest); display: inline-flex; align-items: center; gap: 16px; margin-bottom: 28px; }
+    #beginEyebrow .ln { width: 50px; height: 2px; background: var(--forest); display: block; }
+    #beginTitle { font-family: 'Fraunces', serif; font-weight: 600; font-size: 184px; line-height: .96; letter-spacing: -0.04em; color: var(--ink); }
+    #beginTitle em { font-style: italic; font-weight: 500; color: var(--forest); }
+    #beginRule { width: 0px; height: 1px; background: rgba(38, 35, 29, .28); margin: 38px auto 28px; }
+    #beginSub { font-family: 'Newsreader', Georgia, serif; font-size: 32px; color: var(--ink-soft); letter-spacing: -0.008em; }
+    #beginSub b { font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--forest); margin-right: 16px; }
+    #beginDots { display: flex; justify-content: center; gap: 12px; margin-top: 38px; }
+    #beginDots i { width: 34px; height: 4px; border-radius: 99px; background: rgba(38, 35, 29, .16); display: block; }
+    #beginDots i:first-child { background: var(--forest); width: 56px; }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+
+    <!-- Dark opener -->
+    <div class="scene" id="dark">
+      <div id="darkGlowA"></div>
+      <div id="darkGlowB"></div>
+      <div class="dark-ring" id="dr1"></div>
+      <div class="dark-ring" id="dr2"></div>
+      <div class="dark-ring" id="dr3"></div>
+      <div class="grain"></div>
+      <div class="vignette"></div>
+
+      <div class="topbar" id="darkTop">
+        <div class="brand">
+          <svg class="logo-mark" width="50" height="50" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="3" width="34" height="34" rx="5" fill="#2F4A3C" stroke="#0F1712" stroke-width="1.5"/>
+            <path d="M11 13.5c3-.9 6-.4 9 1.4 3-1.8 6-2.3 9-1.4v12.8c-3-.9-6-.4-9 1.4-3-1.8-6-2.3-9-1.4V13.5Z" fill="#F5F0E6" stroke="#0F1712" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M20 15v12.2" stroke="#2F4A3C" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="30.5" cy="9.5" r="1.8" fill="#D8BD8A" stroke="#0F1712" stroke-width="1"/>
+          </svg>
+          <span class="name">Ketaby</span>
+          <span class="pill" style="margin-left: 12px;">Product tour</span>
+        </div>
+        <div class="right">Open access · Hand-picked ebooks</div>
+      </div>
+
+      <div id="darkCopy">
+        <div class="eyebrow-row" id="darkEyebrow"><span class="line"></span><span>Open access. Hand-picked ebooks.</span></div>
+        <h1 id="heroTitle">
+          <span class="ln"><span>Every great idea</span></span>
+          <span class="ln"><span>starts with the</span></span>
+          <span class="ln"><span><em>right book.</em></span></span>
+        </h1>
+        <p id="heroLede">A guided tour of Ketaby — from first click to final page, and every intelligent feature in between.</p>
+        <div id="heroChips">
+          <span class="chip"><i></i>Reading journey</span>
+          <span class="chip"><i></i>Recommendations</span>
+          <span class="chip"><i></i>Semantic search</span>
+          <span class="chip"><i></i>Moderation &amp; admin</span>
+        </div>
+      </div>
+
+      <div id="covers">
+        <div class="cover-wrap" id="c1"><img src="covers/978-3-031-34486-2.jpg" alt="" /></div>
+        <div class="cover-wrap" id="c2"><img src="covers/978-3-031-84505-5.jpg" alt="" /></div>
+        <div class="cover-wrap" id="c3"><img src="covers/978-3-031-53397-6.jpg" alt="" /></div>
+        <div class="cover-wrap" id="c4"><img src="covers/978-3-031-86489-6.jpg" alt="" /></div>
+        <div class="cover-wrap" id="c5"><img src="covers/978-3-032-21547-5.jpg" alt="" /></div>
+      </div>
+
+      <div id="darkFooter"><span class="bar"></span><span>A Ketaby product tour</span></div>
+    </div>
+
+    <!-- Light overview -->
+    <div class="scene" id="light">
+      <div id="lightBlob"></div>
+      <div id="lightArc1"></div>
+      <div id="lightArc2"></div>
+      <div id="lightArc3"></div>
+      <div class="grain" style="opacity:.04"></div>
+
+      <div class="topbar" id="lightTop">
+        <div class="brand dark">
+          <svg class="logo-mark" width="48" height="48" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="3" width="34" height="34" rx="5" fill="#2F4A3C" stroke="#26231D" stroke-width="1.5"/>
+            <path d="M11 13.5c3-.9 6-.4 9 1.4 3-1.8 6-2.3 9-1.4v12.8c-3-.9-6-.4-9 1.4-3-1.8-6-2.3-9-1.4V13.5Z" fill="#F5F0E6" stroke="#26231D" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M20 15v12.2" stroke="#2F4A3C" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="30.5" cy="9.5" r="1.8" fill="#D8BD8A" stroke="#26231D" stroke-width="1"/>
+          </svg>
+          <span class="name">Ketaby</span>
+        </div>
+        <div class="right dark">The tour · Four chapters</div>
+      </div>
+
+      <div id="lightCopy">
+        <div class="eyebrow-row"><span class="line"></span><span>Follow one reader</span></div>
+        <h2 id="lightTitle">
+          <span class="ln"><span>One reader.</span></span>
+          <span class="ln"><span><em>Four chapters.</em></span></span>
+        </h2>
+        <p id="lightLede">From the catalogue to the final page — then behind the scenes of the platform.</p>
+        <div id="list">
+          <div class="row"><span class="n">01</span><span class="t">From checkout to reading</span><span class="d">Buy in moments, read in the browser.</span><span class="arrow">↗</span></div>
+          <div class="row"><span class="n">02</span><span class="t">A shelf that knows you</span><span class="d">Recommendations, with reasons you can see.</span><span class="arrow">↗</span></div>
+          <div class="row"><span class="n">03</span><span class="t">Search by meaning</span><span class="d">Natural-language semantic search.</span><span class="arrow">↗</span></div>
+          <div class="row"><span class="n">04</span><span class="t">Trust, by design</span><span class="d">AI-assisted moderation &amp; admin control.</span><span class="arrow">↗</span></div>
+        </div>
+      </div>
+
+      <div id="lightCovers">
+        <div class="lc cover-shadow" id="lc1"><img src="covers/978-3-032-21547-5.jpg" alt="" /></div>
+        <div class="lc cover-shadow" id="lc2"><img src="covers/978-3-031-88831-1.jpg" alt="" /></div>
+        <div class="lc cover-shadow" id="lc3"><img src="covers/978-3-031-05863-9.jpg" alt="" /></div>
+        <div class="lc cover-shadow" id="lc4"><img src="covers/978-3-031-84505-5.jpg" alt="" /></div>
+      </div>
+
+      <div id="lightFooter">
+        <span><span class="dot"></span>Reading journey</span>
+        <span><span class="dot"></span>Recommendations</span>
+        <span><span class="dot"></span>Semantic search</span>
+        <span><span class="dot"></span>Moderation &amp; admin</span>
+      </div>
+    </div>
+
+    <!-- Let's begin reveal -->
+    <div class="scene" id="begin">
+      <div id="beginBlob"></div>
+      <div id="beginArc1"></div>
+      <div id="beginArc2"></div>
+      <div id="beginArc3"></div>
+      <div class="grain" style="opacity:.045"></div>
+
+      <div id="beginContent">
+        <div class="mark" id="beginMark">
+          <svg width="92" height="92" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="3" width="34" height="34" rx="5" fill="#2F4A3C" stroke="#26231D" stroke-width="1.5"/>
+            <path d="M11 13.5c3-.9 6-.4 9 1.4 3-1.8 6-2.3 9-1.4v12.8c-3-.9-6-.4-9 1.4-3-1.8-6-2.3-9-1.4V13.5Z" fill="#F5F0E6" stroke="#26231D" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M20 15v12.2" stroke="#2F4A3C" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="30.5" cy="9.5" r="1.8" fill="#D8BD8A" stroke="#26231D" stroke-width="1"/>
+          </svg>
+        </div>
+        <div class="eyebrow" id="beginEyebrow"><span class="ln"></span><span>Chapter 01 · Reading journey</span><span class="ln"></span></div>
+        <h2 id="beginTitle">Let's <em>begin.</em></h2>
+        <div id="beginRule"></div>
+        <div id="beginSub"><b>Up first</b>From checkout to the reading experience.</div>
+        <div id="beginDots"><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="common.js"></script>
+  <script>
+    const DURATION = 14.8;
+    const $ = (id) => document.getElementById(id);
+    const coverDefs = [
+      { id: 'c1', left: 42, top: 236, width: 274, rot: -13.5, delay: 0.12 },
+      { id: 'c2', left: 572, top: 230, width: 274, rot: 11.5, delay: 0.2 },
+      { id: 'c3', left: 126, top: 490, width: 248, rot: -7.5, delay: 0.28 },
+      { id: 'c4', left: 508, top: 496, width: 250, rot: 8.0, delay: 0.34 },
+      { id: 'c5', left: 252, top: 132, width: 374, rot: -3.4, delay: 0.0 },
+    ];
+    const lightCovers = [
+      { id: 'lc1', rot: -6.5, x: 0, y: 0, delay: 0.0 },
+      { id: 'lc2', rot: 5.5, x: 0, y: 0, delay: 0.1 },
+      { id: 'lc3', rot: -3.2, x: 0, y: 0, delay: 0.18 },
+      { id: 'lc4', rot: 6.5, x: 0, y: 0, delay: 0.26 },
+    ];
+    const titleLines = [...document.querySelectorAll('#heroTitle .ln > span')];
+    const rows = [...document.querySelectorAll('#list .row')];
+
+    window.renderAt = function (t) {
+      const { phase, easeOutCubic, easeOutQuint, easeInOutCubic, easeOutQuart, clamp, mix } = window.G;
+
+      // ===== DARK SCENE =====
+      const exit = easeInOutCubic(phase(t, 5.75, 0.55));
+      $('darkFooter').style.opacity = String(1 - exit);
+      $('darkFooter').style.transform = `translateY(${exit * 16}px)`;
+
+      const top = easeOutCubic(phase(t, 0.05, 0.6));
+      $('darkTop').style.opacity = String(top);
+      $('darkTop').style.transform = `translateY(${(1 - top) * -12}px)`;
+
+      const eb = easeOutCubic(phase(t, 0.12, 0.6));
+      $('darkEyebrow').style.opacity = String(eb);
+      $('darkEyebrow').querySelector('.line').style.width = `${mix(0, 62, easeOutQuart(phase(t, 0.12, 0.7)))}px`;
+
+      titleLines.forEach((line, i) => {
+        const p = easeOutQuint(phase(t, 0.22 + i * 0.13, 0.78));
+        line.style.transform = `translate3d(0, ${(1 - p) * 108}% , 0) rotate(${(1 - p) * 2.5}deg)`;
+      });
+
+      const lede = easeOutCubic(phase(t, 0.74, 0.7));
+      $('heroLede').style.opacity = String(lede * 0.95);
+      $('heroLede').style.transform = `translateY(${(1 - lede) * 22}px)`;
+      [...$('heroChips').children].forEach((chip, i) => {
+        const p = easeOutCubic(phase(t, 0.92 + i * 0.08, 0.5));
+        chip.style.opacity = String(p);
+        chip.style.transform = `translateY(${(1 - p) * 16}px)`;
+      });
+
+      // Covers fan out from a central stack.
+      coverDefs.forEach((def, i) => {
+        const el = $(def.id);
+        const p = easeOutQuint(phase(t, 0.28 + def.delay, 1.15));
+        const stackX = 432;
+        const stackY = 300;
+        const cx = def.left + def.width / 2;
+        const cy = def.top + (def.width * 1.42) / 2;
+        const dx = (stackX - cx) * (1 - p);
+        const dy = (stackY - cy) * (1 - p);
+        const float = Math.sin(t * 0.85 + i * 1.3) * 5.5 * p;
+        const rot = def.rot * mix(0.16, 1, p);
+        const scale = mix(0.84, 1, p);
+        el.style.opacity = String(clamp(p * 2.2));
+        el.style.transform = `translate3d(${dx}px, ${dy + float}px, 0) rotate(${rot}deg) scale(${scale})`;
+      });
+
+      // ===== LIGHT SCENE =====
+      const wipe = easeInOutCubic(phase(t, 5.72, 0.95));
+      const wipeR = wipe * 156;
+      $('light').style.clipPath = `circle(${wipeR}% at 72% 50%)`;
+      $('light').style.visibility = wipe > 0 ? 'visible' : 'hidden';
+      const lightActive = t > 5.72;
+      if (lightActive) {
+        const topL = easeOutCubic(phase(t, 6.18, 0.55));
+        $('lightTop').style.opacity = String(topL);
+        $('lightTop').style.transform = `translateY(${(1 - topL) * -10}px)`;
+
+        [...document.querySelectorAll('#lightTitle .ln > span')].forEach((line, i) => {
+          const p = easeOutQuint(phase(t, 6.1 + i * 0.12, 0.75));
+          line.style.transform = `translate3d(0, ${(1 - p) * 100}%, 0)`;
+        });
+        const ledeL = easeOutCubic(phase(t, 6.36, 0.6));
+        $('lightLede').style.opacity = String(ledeL);
+        $('lightLede').style.transform = `translateY(${(1 - ledeL) * 18}px)`;
+
+        rows.forEach((row, i) => {
+          const p = easeOutCubic(phase(t, 6.34 + i * 0.28, 0.62));
+          row.style.opacity = String(p);
+          row.style.transform = `translate3d(${(1 - p) * -34}px, 0, 0)`;
+        });
+
+        lightCovers.forEach((def, i) => {
+          const el = $(def.id);
+          const p = easeOutQuart(phase(t, 6.06 + def.delay, 0.9));
+          const float = Math.sin(t * 0.9 + i * 1.1) * 6;
+          el.style.opacity = String(clamp(p * 1.5));
+          el.style.transform = `translate3d(0, ${(1 - p) * 70 + float}px, 0) rotate(${def.rot + Math.sin(t * 0.45 + i) * 0.8}deg) scale(${mix(0.92, 1, p)})`;
+        });
+      }
+
+      // ===== BEGIN SCENE =====
+      const beginReveal = easeInOutCubic(phase(t, 10.72, 0.92));
+      $('begin').style.clipPath = `circle(${beginReveal * 152}% at 50% 50%)`;
+      $('begin').style.visibility = beginReveal > 0 ? 'visible' : 'hidden';
+      if (beginReveal > 0) {
+        const markP = easeOutCubic(phase(t, 11.05, 0.6));
+        $('beginMark').style.opacity = String(markP);
+        $('beginMark').style.transform = `translateY(${(1 - markP) * 20}px) scale(${mix(0.86, 1, markP)})`;
+
+        const ebP = easeOutCubic(phase(t, 11.16, 0.55));
+        $('beginEyebrow').style.opacity = String(ebP);
+        [...$('beginEyebrow').querySelectorAll('.ln')].forEach((ln) => (ln.style.width = `${ebP * 50}px`));
+
+        const titleP = easeOutQuint(phase(t, 11.18, 0.9));
+        $('beginTitle').style.opacity = String(clamp(titleP * 1.4));
+        $('beginTitle').style.transform = `translateY(${(1 - titleP) * 46}px) scale(${mix(0.965, 1, titleP)})`;
+        $('beginTitle').style.clipPath = `inset(0 ${(1 - titleP) * 100}% 0 0)`;
+
+        const ruleP = easeInOutCubic(phase(t, 11.52, 0.7));
+        $('beginRule').style.width = `${ruleP * 440}px`;
+        const subP = easeOutCubic(phase(t, 11.62, 0.65));
+        $('beginSub').style.opacity = String(subP);
+        $('beginSub').style.transform = `translateY(${(1 - subP) * 18}px)`;
+        const dotsP = easeOutCubic(phase(t, 11.72, 0.55));
+        $('beginDots').style.opacity = String(dotsP);
+        $('beginDots').style.transform = `translateY(${(1 - dotsP) * 12}px)`;
+
+        // Slow expanding arcs for a living finish.
+        const spin = (t - 11) * 2.2;
+        $('beginArc1').style.transform = `translate(-50%, -50%) rotate(${spin}deg)`;
+        $('beginArc2').style.transform = `translate(-50%, -50%) rotate(${-spin * 1.4}deg)`;
+        $('beginBlob').style.transform = `translate(-50%, -50%) scale(${1 + Math.sin((t - 11) * 0.7) * 0.025})`;
+      }
+    };
+  </script>
+</body>
+</html>

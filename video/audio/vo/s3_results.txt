@@ -1,0 +1,1 @@
+Her question is embedded and matched against the library with pgvector, ranking books by relevance. Circular economy research rises straight to the top — no exact keywords required.

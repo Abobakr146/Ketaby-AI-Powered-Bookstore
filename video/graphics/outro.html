@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Ketaby — Outro</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    .scene { position: absolute; inset: 0; overflow: hidden; isolation: isolate; }
+    #warm { background: var(--paper); color: var(--ink); }
+    #warmArc1 { position: absolute; width: 1120px; height: 1120px; border-radius: 999px; border: 1px solid rgba(47, 74, 60, .14); right: -160px; top: -120px; }
+    #warmArc2 { position: absolute; width: 820px; height: 820px; border-radius: 999px; border: 1px solid rgba(47, 74, 60, .10); right: 60px; top: 60px; }
+    #warmArc3 { position: absolute; width: 1480px; height: 1480px; border-radius: 999px; border: 1px solid rgba(47, 74, 60, .07); right: -360px; top: -320px; }
+    #warmBlob { position: absolute; right: 20px; top: 20px; width: 760px; height: 760px; border-radius: 999px; background: radial-gradient(circle, rgba(213, 222, 210, .92) 0%, rgba(245, 240, 230, 0) 68%); }
+
+    .topbar { position: absolute; left: 140px; right: 140px; top: 68px; display: flex; align-items: center; justify-content: space-between; z-index: 20; }
+    .brand { display: flex; align-items: center; gap: 16px; }
+    .brand .name { font-family: 'Fraunces', serif; font-weight: 600; font-size: 36px; letter-spacing: -0.015em; }
+    .topbar .right { font-size: 14px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--forest); }
+
+    #warmCopy { position: absolute; left: 140px; top: 196px; width: 1080px; z-index: 8; }
+    .eyebrow-row { display: flex; align-items: center; gap: 20px; color: var(--forest); margin-bottom: 28px; }
+    .eyebrow-row .line { height: 2px; width: 58px; background: var(--forest); }
+    #outTitle { font-family: 'Fraunces', serif; font-weight: 600; font-size: 118px; line-height: 1.0; letter-spacing: -0.034em; color: var(--ink); }
+    #outTitle .ln { display: block; overflow: hidden; padding-bottom: 7px; }
+    #outTitle .ln > span { display: inline-block; }
+    #outTitle em { font-style: italic; font-weight: 500; color: var(--forest); }
+    #outLede { margin-top: 26px; font-family: 'Newsreader', Georgia, serif; font-size: 30px; line-height: 1.45; color: var(--ink-soft); max-width: 620px; }
+
+    #cluster { position: absolute; left: 1090px; top: 120px; width: 700px; height: 560px; z-index: 6; transform-origin: top left; }
+    .cl { position: absolute; }
+    .cl img { display: block; width: 100%; border-radius: 3px 6px 6px 3px; box-shadow: 0 34px 54px -26px rgba(29, 34, 27, .48), 0 10px 20px -12px rgba(29, 34, 27, .28); }
+    .cl::after { content: ''; position: absolute; inset: 0; border-radius: 3px 6px 6px 3px; background: linear-gradient(90deg, rgba(0, 0, 0, .18) 0%, rgba(255, 255, 255, .1) 6%, rgba(255, 255, 255, 0) 16%); }
+    #cl1 { width: 250px; left: 26px; top: 62px; z-index: 2; }
+    #cl2 { width: 266px; left: 390px; top: 56px; z-index: 2; }
+    #cl3 { width: 236px; left: 138px; top: 250px; z-index: 1; }
+    #cl4 { width: 236px; left: 356px; top: 250px; z-index: 3; }
+    #cl5 { width: 316px; left: 186px; top: 0px; z-index: 5; }
+
+    #tiles { position: absolute; left: 140px; right: 140px; top: 694px; display: flex; gap: 22px; z-index: 9; }
+    .tile {
+      flex: 1; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 26px 28px 28px;
+      box-shadow: 0 22px 38px -28px rgba(38, 35, 29, .42), 0 3px 8px rgba(38, 35, 29, .05);
+      position: relative; overflow: hidden;
+    }
+    .tile .stripe { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--forest); }
+    .tile:nth-child(2) .stripe { background: #b08a4f; }
+    .tile:nth-child(3) .stripe { background: #3f6650; }
+    .tile:nth-child(4) .stripe { background: #7b3e34; }
+    .tile .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .tile .num { font-family: 'Fraunces', serif; font-weight: 600; font-size: 22px; color: var(--forest); }
+    .tile .icon { width: 34px; height: 34px; border-radius: 99px; background: var(--paper-deep); display: flex; align-items: center; justify-content: center; color: var(--forest); font-family: 'Fraunces', serif; font-size: 18px; }
+    .tile h3 { font-family: 'Fraunces', serif; font-weight: 600; font-size: 31px; letter-spacing: -0.02em; color: var(--ink); margin-bottom: 8px; }
+    .tile p { font-size: 18px; line-height: 1.42; color: var(--ink-soft); letter-spacing: -0.005em; }
+
+    /* End card */
+    #endcard { background: #1c2820; color: #f5f0e6; clip-path: circle(0% at 50% 50%); display: flex; align-items: center; justify-content: center; }
+    #endGlowA { position: absolute; width: 1180px; height: 1180px; border-radius: 999px; left: -360px; top: -460px; background: radial-gradient(circle, rgba(67, 102, 82, .64) 0%, rgba(28, 40, 32, 0) 68%); }
+    #endGlowB { position: absolute; width: 1080px; height: 1080px; border-radius: 999px; right: -320px; bottom: -460px; background: radial-gradient(circle, rgba(216, 189, 138, .24) 0%, rgba(28, 40, 32, 0) 68%); }
+    .end-ring { position: absolute; border-radius: 999px; border: 1px solid rgba(216, 189, 138, .14); left: 50%; top: 50%; transform: translate(-50%, -50%); }
+    #er1 { width: 980px; height: 980px; }
+    #er2 { width: 1280px; height: 1280px; border-color: rgba(216, 189, 138, .085); }
+    #er3 { width: 1660px; height: 1660px; border-color: rgba(245, 240, 230, .05); }
+    .end-cover { position: absolute; width: 250px; border-radius: 3px 6px 6px 3px; opacity: .16; filter: saturate(.75) brightness(.85); box-shadow: 0 40px 70px -30px rgba(0, 0, 0, .7); }
+    #ec1 { left: 88px; top: 160px; transform: rotate(-16deg); width: 270px; }
+    #ec2 { right: 96px; top: 190px; transform: rotate(14deg); width: 276px; }
+    #ec3 { left: 160px; bottom: -130px; transform: rotate(-8deg); width: 260px; opacity: .11; }
+    #ec4 { right: 150px; bottom: -150px; transform: rotate(9deg); width: 270px; opacity: .11; }
+
+    #endContent { position: relative; z-index: 6; text-align: center; }
+    #endLogo { display: flex; justify-content: center; margin-bottom: 30px; }
+    #endBrand { font-family: 'Fraunces', serif; font-weight: 600; font-size: 122px; letter-spacing: -0.035em; line-height: 1; color: #f5f0e6; }
+    #endRule { width: 0px; height: 1px; background: rgba(245, 240, 230, .28); margin: 40px auto 34px; }
+    #endTag { font-family: 'Newsreader', Georgia, serif; font-size: 44px; line-height: 1.32; color: rgba(245, 240, 230, .9); letter-spacing: -0.012em; }
+    #endTag em { font-style: italic; color: #d8bd8a; }
+    #endEyebrow { margin-top: 38px; color: #d8bd8a; display: inline-flex; align-items: center; gap: 18px; }
+    #endEyebrow .ln { height: 2px; width: 46px; background: #d8bd8a; display: block; }
+    #endFeatures { margin-top: 54px; display: flex; justify-content: center; gap: 42px; font-size: 15px; font-weight: 600; letter-spacing: .13em; text-transform: uppercase; color: rgba(245, 240, 230, .58); }
+    #endFeatures span { display: inline-flex; align-items: center; gap: 11px; }
+    #endFeatures i { width: 6px; height: 6px; border-radius: 99px; background: #d8bd8a; display: block; }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <div class="scene" id="warm">
+      <div id="warmBlob"></div>
+      <div id="warmArc1"></div>
+      <div id="warmArc2"></div>
+      <div id="warmArc3"></div>
+      <div class="grain" style="opacity:.04"></div>
+
+      <div class="topbar" id="outTop">
+        <div class="brand">
+          <svg class="logo-mark" width="48" height="48" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="3" width="34" height="34" rx="5" fill="#2F4A3C" stroke="#26231D" stroke-width="1.5"/>
+            <path d="M11 13.5c3-.9 6-.4 9 1.4 3-1.8 6-2.3 9-1.4v12.8c-3-.9-6-.4-9 1.4-3-1.8-6-2.3-9-1.4V13.5Z" fill="#F5F0E6" stroke="#26231D" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M20 15v12.2" stroke="#2F4A3C" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="30.5" cy="9.5" r="1.8" fill="#D8BD8A" stroke="#26231D" stroke-width="1"/>
+          </svg>
+          <span class="name">Ketaby</span>
+        </div>
+        <div class="right">The journey, together</div>
+      </div>
+
+      <div id="warmCopy">
+        <div class="eyebrow-row" id="outEyebrow"><span class="line"></span><span>The Ketaby experience</span></div>
+        <h2 id="outTitle">
+          <span class="ln"><span>From first click</span></span>
+          <span class="ln"><span>to <em>final page.</em></span></span>
+        </h2>
+        <p id="outLede">And every intelligent moment in between — built into one thoughtful reading experience.</p>
+      </div>
+
+      <div id="cluster">
+        <div class="cl" id="cl1"><img src="covers/978-3-031-34486-2.jpg" alt="" /></div>
+        <div class="cl" id="cl2"><img src="covers/978-3-031-88831-1.jpg" alt="" /></div>
+        <div class="cl" id="cl3"><img src="covers/978-3-031-05863-9.jpg" alt="" /></div>
+        <div class="cl" id="cl4"><img src="covers/978-3-031-86489-6.jpg" alt="" /></div>
+        <div class="cl" id="cl5"><img src="covers/978-3-032-21547-5.jpg" alt="" /></div>
+      </div>
+
+      <div id="tiles">
+        <div class="tile">
+          <div class="stripe"></div>
+          <div class="top"><span class="num">01</span><span class="icon">↗</span></div>
+          <h3>Buy &amp; read</h3>
+          <p>Instant ebook checkout and a full-featured browser reader with saved progress.</p>
+        </div>
+        <div class="tile">
+          <div class="stripe"></div>
+          <div class="top"><span class="num">02</span><span class="icon">✦</span></div>
+          <h3>Recommendations</h3>
+          <p>A personal shelf that adapts to your interests — and explains every pick.</p>
+        </div>
+        <div class="tile">
+          <div class="stripe"></div>
+          <div class="top"><span class="num">03</span><span class="icon">⌕</span></div>
+          <h3>Semantic search</h3>
+          <p>Natural-language questions matched to the right books by meaning, not keywords.</p>
+        </div>
+        <div class="tile">
+          <div class="stripe"></div>
+          <div class="top"><span class="num">04</span><span class="icon">✓</span></div>
+          <h3>Moderation &amp; admin</h3>
+          <p>AI-assisted review screening and one console for orders, catalog, and trust.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- End card -->
+    <div class="scene" id="endcard">
+      <div id="endGlowA"></div>
+      <div id="endGlowB"></div>
+      <img class="end-cover" id="ec1" src="covers/978-3-031-34486-2.jpg" alt="" />
+      <img class="end-cover" id="ec2" src="covers/978-3-031-88831-1.jpg" alt="" />
+      <img class="end-cover" id="ec3" src="covers/978-3-031-05863-9.jpg" alt="" />
+      <img class="end-cover" id="ec4" src="covers/978-3-031-84505-5.jpg" alt="" />
+      <div class="end-ring" id="er1"></div>
+      <div class="end-ring" id="er2"></div>
+      <div class="end-ring" id="er3"></div>
+      <div class="grain"></div>
+      <div class="vignette"></div>
+
+      <div id="endContent">
+        <div id="endLogo">
+          <svg width="100" height="100" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="3" width="34" height="34" rx="5" fill="#2F4A3C" stroke="#0F1712" stroke-width="1.5"/>
+            <path d="M11 13.5c3-.9 6-.4 9 1.4 3-1.8 6-2.3 9-1.4v12.8c-3-.9-6-.4-9 1.4-3-1.8-6-2.3-9-1.4V13.5Z" fill="#F5F0E6" stroke="#0F1712" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M20 15v12.2" stroke="#2F4A3C" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="30.5" cy="9.5" r="1.8" fill="#D8BD8A" stroke="#0F1712" stroke-width="1"/>
+          </svg>
+        </div>
+        <div id="endBrand">Ketaby</div>
+        <div id="endRule"></div>
+        <div id="endTag">The research you need,<br /><em>closer than you think.</em></div>
+        <div class="eyebrow" id="endEyebrow"><span class="ln"></span><span>Open access · Hand-picked · Built for curious minds</span><span class="ln"></span></div>
+        <div id="endFeatures">
+          <span><i></i>Read</span><span><i></i>Discover</span><span><i></i>Search</span><span><i></i>Trust</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="common.js"></script>
+  <script>
+    const DURATION = 11.8;
+    const $ = (id) => document.getElementById(id);
+    const titleLines = [...document.querySelectorAll('#outTitle .ln > span')];
+    const tiles = [...document.querySelectorAll('.tile')];
+    const clusters = [
+      { id: 'cl1', rot: -10.5, delay: 0.12 },
+      { id: 'cl2', rot: 9.5, delay: 0.18 },
+      { id: 'cl3', rot: -7.5, delay: 0.24 },
+      { id: 'cl4', rot: 5.5, delay: 0.3 },
+      { id: 'cl5', rot: -2.8, delay: 0.02 },
+    ];
+
+    window.renderAt = function (t) {
+      const { phase, easeOutCubic, easeOutQuint, easeInOutCubic, easeOutQuart, clamp, mix } = window.G;
+
+      // Topbar + heading copy
+      const top = easeOutCubic(phase(t, 0.04, 0.55));
+      $('outTop').style.opacity = String(top);
+      $('outTop').style.transform = `translateY(${(1 - top) * -10}px)`;
+      const eb = easeOutCubic(phase(t, 0.08, 0.55));
+      $('outEyebrow').style.opacity = String(eb);
+      titleLines.forEach((line, i) => {
+        const p = easeOutQuint(phase(t, 0.14 + i * 0.12, 0.8));
+        line.style.transform = `translate3d(0, ${(1 - p) * 108}%, 0) rotate(${(1 - p) * 2.2}deg)`;
+      });
+      const lede = easeOutCubic(phase(t, 0.56, 0.65));
+      $('outLede').style.opacity = String(lede);
+      $('outLede').style.transform = `translateY(${(1 - lede) * 20}px)`;
+
+      // Cover cluster: fan in, then settle back as the feature tiles arrive.
+      const settle = easeInOutCubic(phase(t, 3.75, 0.8));
+      $('cluster').style.transform = `translate3d(${settle * 178}px, ${settle * -10}px, 0) scale(${mix(1, 0.7, settle)})`;
+      $('cluster').style.opacity = String(mix(1, 0.92, settle));
+      clusters.forEach((def, i) => {
+        const el = $(def.id);
+        const p = easeOutQuint(phase(t, 0.22 + def.delay, 1.0));
+        const float = Math.sin(t * 0.85 + i * 1.35) * 6;
+        const dx = (1 - p) * 120 + Math.sin(i * 2.1) * 0.1;
+        const dy = (1 - p) * 110 + float;
+        el.style.opacity = String(clamp(p * 2.2));
+        el.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${def.rot * mix(0.25, 1, p)}deg) scale(${mix(0.88, 1, p)})`;
+      });
+
+      // Feature tiles
+      tiles.forEach((tile, i) => {
+        const p = easeOutQuint(phase(t, 4.02 + i * 0.26, 0.82));
+        tile.style.opacity = String(p);
+        tile.style.transform = `translate3d(0, ${(1 - p) * 78}px, 0) scale(${mix(0.96, 1, p)})`;
+        tile.style.boxShadow = `${(1 - p) * 20}px ${(1 - p) * 30}px 38px -28px rgba(38,35,29,.35), 0 3px 8px rgba(38,35,29,.05)`;
+      });
+
+      // End card circular reveal
+      const reveal = easeInOutCubic(phase(t, 7.55, 0.95));
+      $('endcard').style.clipPath = `circle(${reveal * 152}% at 50% 50%)`;
+      $('endcard').style.visibility = reveal > 0 ? 'visible' : 'hidden';
+      if (reveal > 0) {
+        const logo = easeOutCubic(phase(t, 7.95, 0.6));
+        $('endLogo').style.opacity = String(logo);
+        $('endLogo').style.transform = `translateY(${(1 - logo) * 22}px) scale(${mix(0.86, 1, logo)})`;
+        const brand = easeOutQuint(phase(t, 8.05, 0.75));
+        $('endBrand').style.opacity = String(clamp(brand * 1.3));
+        $('endBrand').style.transform = `translateY(${(1 - brand) * 34}px)`;
+        const rule = easeInOutCubic(phase(t, 8.32, 0.7));
+        $('endRule').style.width = `${rule * 520}px`;
+        const tag = easeOutCubic(phase(t, 8.42, 0.75));
+        $('endTag').style.opacity = String(tag);
+        $('endTag').style.transform = `translateY(${(1 - tag) * 24}px)`;
+        const ebe = easeOutCubic(phase(t, 8.66, 0.65));
+        $('endEyebrow').style.opacity = String(ebe);
+        [...$('endEyebrow').querySelectorAll('.ln')].forEach((ln) => (ln.style.width = `${ebe * 46}px`));
+        const feats = easeOutCubic(phase(t, 8.82, 0.65));
+        $('endFeatures').style.opacity = String(feats);
+        $('endFeatures').style.transform = `translateY(${(1 - feats) * 14}px)`;
+        const tone = t * 1.8;
+        $('er1').style.transform = `translate(-50%, -50%) rotate(${tone}deg)`;
+        $('er2').style.transform = `translate(-50%, -50%) rotate(${-tone * 0.8}deg)`;
+        $('ec1').style.transform = `translate3d(0, ${Math.sin(t * 0.5) * 8}px, 0) rotate(-16deg)`;
+        $('ec2').style.transform = `translate3d(0, ${Math.cos(t * 0.45) * 8}px, 0) rotate(14deg)`;
+      }
+    };
+  </script>
+</body>
+</html>

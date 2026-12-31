@@ -1,0 +1,1 @@
+Ketaby's moderation pipeline screens every review for spam, threats, toxicity, and context. Clear feedback publishes instantly, while anything uncertain is held for a human.

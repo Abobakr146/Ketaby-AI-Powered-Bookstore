@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, Mapping, Sequence
 
-from retrieval.retriever import CandidateRetriever
+from .retriever import CandidateRetriever
 from ai_features.schemas.user import User
 
 

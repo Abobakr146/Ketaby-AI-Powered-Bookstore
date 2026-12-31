@@ -2,8 +2,14 @@ import json
 import logging
 from typing import Any
 
-from redis import Redis
-from redis.exceptions import RedisError
+try:  # redis is optional outside deployments that enable Redis caching
+    from redis import Redis
+    from redis.exceptions import RedisError
+except ImportError:  # pragma: no cover - exercised when redis is not installed
+    Redis = None
+
+    class RedisError(Exception):
+        """Placeholder used when the redis package is unavailable."""
 
 
 logger = logging.getLogger(__name__)
@@ -13,6 +19,10 @@ class RedisCache:
     """Shared Redis cache utility for AI features."""
 
     def __init__(self, redis_url: str):
+        if Redis is None:
+            raise ImportError(
+                "The 'redis' package is required to use RedisCache: pip install redis"
+            )
         # decode_responses=True makes Redis return strings instead of bytes.
         self.client = Redis.from_url(
             redis_url,

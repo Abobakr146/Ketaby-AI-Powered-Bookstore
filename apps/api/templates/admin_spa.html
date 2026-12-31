@@ -1,0 +1,30 @@
+{% load static %}<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F5F0E6" />
+    <title>Ketaby Admin</title>
+    {% if assets_built %}
+      {% for href in style_urls %}
+        <link rel="stylesheet" href="{{ href }}" />
+      {% endfor %}
+    {% endif %}
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <div id="root"></div>
+    {% if assets_built %}
+      <script type="module" src="{{ script_url }}"></script>
+    {% else %}
+      <div style="font-family: Georgia, serif; max-width: 640px; margin: 80px auto; padding: 24px; color: #26231d; background: #fcfaf5; border: 1px solid #dbd1bf; border-radius: 6px;">
+        <h1 style="margin-top: 0;">Ketaby Admin</h1>
+        <p>The React admin bundle has not been built yet.</p>
+        <p>
+          Run <code>npm run build:admin</code> from the repository root, or use the
+          Vite dev server at <a href="{{ dev_admin_url }}">{{ dev_admin_url }}</a>.
+        </p>
+      </div>
+    {% endif %}
+  </body>
+</html>

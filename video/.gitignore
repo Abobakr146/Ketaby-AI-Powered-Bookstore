@@ -1,0 +1,6 @@
+node_modules/
+raw/
+shots/
+out/
+audio/music.wav
+audio/mix_raw.wav

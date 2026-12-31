@@ -18,9 +18,9 @@
 
 # from typing import Dict, List, Optional, Tuple
 
-# from config.recommendation_config import RecommendationConfig
+# from ..config.recommendation_config import RecommendationConfig
 # from ai_features.schemas.book import Book
-# from scoring.similarity_methods.metadata_similarity import metadata_similarity
+# from ..scoring.similarity_methods.metadata_similarity import metadata_similarity
 # # old: from scoring.similarity_methods.book_similarity import book_similarity
 
 
@@ -251,9 +251,9 @@
 
 from typing import Dict, List, Optional, Tuple
 
-from config.recommendation_config import RecommendationConfig
+from ..config.recommendation_config import RecommendationConfig
 from ai_features.schemas.book import Book
-from scoring.similarity_methods.metadata_similarity import metadata_similarity
+from ..scoring.similarity_methods.metadata_similarity import metadata_similarity
 
 
 def _respects_author_cap(

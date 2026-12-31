@@ -1,0 +1,1 @@
+When a human decision is needed, it waits in the staff-only admin console. The dashboard gives a live pulse on orders, revenue, catalogue health, and pending reviews.

@@ -16,12 +16,12 @@
 # from typing import Dict, Optional, Tuple
 # from pydantic import BaseModel, ConfigDict
 
-# from config.recommendation_config import RecommendationConfig
+# from ..config.recommendation_config import RecommendationConfig
 # from ai_features.schemas.book import Book
 # from ai_features.schemas.user import User
-# from scoring.normalization import redistribute_weights
-# from scoring.similarity_methods.metadata_similarity import metadata_similarity
-# from scoring.similarity_methods.semantic_similarity import semantic_similarity
+# from .normalization import redistribute_weights
+# from .similarity_methods.metadata_similarity import metadata_similarity
+# from .similarity_methods.semantic_similarity import semantic_similarity
 
 # # Relative weights for the four sub-components. 
 # # They affect how much each compnent contributes to 
@@ -237,12 +237,12 @@ from typing import TYPE_CHECKING, Dict, Optional, Tuple
 
 from pydantic import BaseModel, ConfigDict
 
-from config.recommendation_config import RecommendationConfig
+from ..config.recommendation_config import RecommendationConfig
 from ai_features.schemas.book import Book
 from ai_features.schemas.user import User
-from scoring.normalization import redistribute_weights
-from scoring.similarity_methods.metadata_similarity import metadata_similarity
-from scoring.similarity_methods.semantic_similarity import semantic_similarity
+from .normalization import redistribute_weights
+from .similarity_methods.metadata_similarity import metadata_similarity
+from .similarity_methods.semantic_similarity import semantic_similarity
 
 if TYPE_CHECKING:
     from retrieval.candidate_pool import CandidateSignals
